@@ -4,7 +4,7 @@
 **Address (approx.):** Near Avverahalli / Agalakuppe, ~4 km south of Dobbaspet (Sompura), Nelamangala taluk, Bengaluru Rural, Karnataka 562111  
 **Study radius:** 20.0 km  
 **Data source:** web research (places located via web search) · road distances & times routed: OSRM road network (computed 7 Dec 2026) · Google Maps drive times with traffic (Mon 7 Dec 2026, ~11:30 AM IST)  
-**Generated:** 2026-12-07 06:14 UTC
+**Generated:** 2026-12-07 10:30 UTC
 
 > Drive times are Google Maps drive times with traffic (Mon 7 Dec 2026, ~11:30 AM IST). "Empty roads" is the OSRM free-flow time. Weekday rush hours into Bengaluru can be longer.
 
@@ -129,21 +129,28 @@ _None found within the radius._
 
 ## 3. Comparable supply — managed farmland, plotted developments & apartments
 
-7 projects within 20.0 km (2 managed farmland / farm-plot, 4 plotted, 1 apartments). Prices are as advertised at the time of research — verify before quoting.
+14 projects within 20.0 km (9 managed farmland / farm-plot, 4 plotted, 1 apartments). Prices are as advertised at the time of research — verify before quoting.
 
 | Project | Type | Developer | Distance | Drive | Size / units | Advertised price | Approval / title | Status | Source |
 |---|---|---|---:|---:|---|---|---|---|---|
+| Vasuki Homes | managed farmland | Vasuki Homes | 2.5 km | 3.3 km · 5 min | 105 acre | ₹30 L–₹45 L (FarmlandBazaar) | – | listed on FarmlandBazaar (Kengal Village, Bengaluru Ur) | [link](https://farmlandbazaar.com/farmland/vasuki-homes/666165fac906b3f06f00c00c) |
 | Prestige Dobbaspet | apartments (township) | Prestige Group | 4.2 km ≈ | 7.8 km · 18 min | ~50 acres · ~3,800 flats · 16 towers (reported) | TBA — 3 BHK 1,500–1,900 sq ft | RERA awaited | pre-launch / EOI | [link](https://www.prestigedobbaspet.com/) |
 | Sattva Dabaspete | plotted development | Sattva Group | 4.2 km ≈ | 7.8 km · 18 min | ~100 acres (reported) | TBA | RERA not confirmed | pre-launch | [link](https://www.sattvadabaspete.com/) |
 | INARA Farms (Saffron) | managed farmland | INARA Farms | 4.2 km ≈ | 7.8 km · 18 min | multiple managed farm plots | ₹22–30 L per plot (classified ads) | – | pre-launch offer | [link](https://www.olx.in/en-in/dabaspete_g5458122/properties_c3) |
 | Developed farm plots, Dabaspete (resale) | farm plots | individual sellers | 4.2 km ≈ | 7.8 km · 18 min | 6,000 sq ft plot | ₹45 L (~₹750/sq ft) | agri title | resale | [link](https://www.99acres.com/agricultural-land-in-dabaspete-bangalore-north-ffid) |
 | SLV Enclave, Dobbaspet | plotted development | – | 4.2 km ≈ | 7.8 km · 18 min | 1,320 sq ft plots | ₹32.99 L (~₹2,500/sq ft) | DTCP / A-khata (as advertised) | selling | [link](https://www.99acres.com/residential-land-in-dabaspete-bangalore-north-ffid) |
+| Whispering Hills | managed farmland | Futurearth Group | 6.9 km | 10.7 km · 13 min | 110 acre | ₹25 L–₹1.00 Cr (FarmlandBazaar) | – | listed on FarmlandBazaar (Off Tumkur Road, Tumakuru) | [link](https://farmlandbazaar.com/farmland/whispering-hills/6659877dc4f769e1b60a96aa) |
+| Ahalya s Nature Nest | managed farmland | Neelgreev Enterprises | 7.6 km | 13.1 km · 17 min | 23 acre | ₹4.2 L (FarmlandBazaar) | – | listed on FarmlandBazaar (Hoshahalli, Bengaluru Rural) | [link](https://farmlandbazaar.com/farmland/ahalyas-nature-nest/6751960cad7332ae39babb7b) |
+| SLN Agri Land - 4001 | managed farmland | VINAY GOWDA T L | 11.3 km | 17.3 km · 18 min | 1.24 acre | ₹3.80 Cr–₹3.84 Cr (FarmlandBazaar) | – | listed on FarmlandBazaar (Near Naraspura , Doddabele ,) | [link](https://farmlandbazaar.com/farmland/sln-agri-land-4001/680f41864b856694c8eda3f7) |
+| Suraksha Infra | managed farmland | GVR Projects | 11.4 km | 18.5 km · 19 min | 7 acre | ₹60.5 L–₹1.10 Cr (FarmlandBazaar) | – | listed on FarmlandBazaar (Byadarahalli,, Nelamangala) | [link](https://farmlandbazaar.com/farmland/suraksha-infra/67374991d68f7e4f37562df9) |
+| The Secret Lake | managed farmland | Two Frogs | 14.4 km | 19.7 km · 18 min | 10 acre | ₹1.32 Cr (FarmlandBazaar) | – | listed on FarmlandBazaar (Mylanahalli, Bengaluru Urban) | [link](https://farmlandbazaar.com/farmland/the-secret-lake/677d56963de58018b896de8a) |
 | KNS Samooha Phase I | plotted development | KNS Vintage Infra | 18.9 km | 27.8 km · 27 min | plots 56–425 sq m | on request | RERA …/PR/060325/007551 | completion Aug 2029 | [link](https://1acre.in/rera-approved-layouts/karnataka/kns-samooha-phase-i-nelamangala-15968) |
 | Sattva Green Groves | plotted development | Sattva Group | 19.3 km | 36.1 km · 49 min | 44.94 acres · 735 plots (600–1,936 sq ft) | ₹84.7 L–1.05 Cr (~₹7,000/sq ft) | RERA PRM/KA/RERA/1250/307/PR/040524/006863 | possession Sep 2026 | [link](https://1acre.in/rera-approved-layouts/karnataka/green-groves-nelamangala-15707) |
+| Nischitha Inchara Farms | managed farmland | Nischitha Properties | 19.8 km | 26.6 km · 28 min | 7 acre | ₹65 L–₹85 L (FarmlandBazaar) | BMRDA | listed on FarmlandBazaar (Nelamangala, Bengaluru) | [link](https://farmlandbazaar.com/farmland/inchara-farms-8a355895/688df94501a78d7ad41f0b93) |
+| Mahogany Farms | managed farmland | Niha Developer | 20.1 km | 34.7 km · 33 min | 2 acre | ₹15 L–₹30 L (FarmlandBazaar) | – | listed on FarmlandBazaar (Byrashettihalli, Nelamangala); 20 km — outside 20 km radius | [link](https://farmlandbazaar.com/farmland/mahogany-farms/665987cac4f769e1b60a9b24) |
 | JD Ashwasurya Lavish | plotted development | JD Developers & Promoters | 20.4 km | 32.1 km · 28 min | plots 84–1,293 sq m | on request | RERA …/PR/071124/007208 | completion Sep 2026 | [link](https://1acre.in/rera-approved-layouts/karnataka/jd-ashwasurya-lavish-nelamangala-15994) |
 | Ashwasurya Legacy | plotted development | Suryakalpa Ventures | 20.9 km | 33.4 km · 30 min | plots 88–1,080 sq m | on request | RERA …/PR/061125/008231 | completion Dec 2029 | [link](https://1acre.in/rera-approved-layouts/karnataka/ashwasurya-legacy-nelamangala-16359) |
 | Nesara Farms (Nelamangala–Kunigal Rd) | farm villa plots | Nesara Farms | 21.6 km ≈ | 33.9 km · 46 min | – | – | – | launching | [link](https://www.realestateindia.com/bangalore-property/farm-land-for-sale-in-nelamangala.htm) |
-| Nischitha Inchara Farms | plotted development (farm-themed) | Nischitha Properties | 21.6 km ≈ | 33.9 km · 46 min | 7 acres · 45 units | from ₹65 L | BMRDA | completed | [link](https://www.getrightproperty.com/residential/projects/bengaluru/nelamangala/nischitha-inchara-farms-670cc2884ea1550844e93d9440a85bc9) |
 | Ashwasurya Yashas | apartments | Ashwasurya | 21.6 km ≈ | 33.9 km · 46 min | ~1,200 sq ft units | ₹31.8–39.75 L | – | selling | [link](https://housing.com/in/buy/projects/tumkur_road_nelamangala) |
 | Nairuthya Whispering Wood, Honnasandra | plantation farm plots (managed) | Earth Heritage | 21.7 km ≈ | 29.8 km · 32 min | 5 acres | – | – | selling | [link](https://www.realestateindia.com/bangalore-property/farm-land-for-sale-in-nelamangala.htm) |
 | Amara Ventures layout, Mallarabanavadi (Kunigal Rd) | plotted development | SVD Group / Amara Ventures | 21.8 km ≈ | 30.5 km · 28 min | 2 acres · 12 sites | ₹42 L per 1,200 sq ft (~₹3,500/sq ft) | BMRDA (as advertised) | selling | [link](https://property.sulekha.com/bmrda-approved-plots-for-sale/nelamangala-bangalore) |
