@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Location Intelligence Report</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root { --ink:#1f2933; --muted:#6b7280; --line:#e5e7eb; --bg:#f8fafc; --accent:#14532d; --accent2:#166534; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color:var(--ink); background:var(--bg); font-size:14px; }
+  header { background:var(--accent); color:#fff; padding:10px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  header h1 { font-size:16px; margin:0 16px 0 0; font-weight:600; letter-spacing:.2px; }
+  header input, header select { padding:7px 9px; border-radius:6px; border:1px solid #cbd5e1; font-size:13px; }
+  #coordIn { width:260px; }
+  #ttKey { width:190px; }
+  header button { padding:7px 14px; border-radius:6px; border:0; background:#fbbf24; color:#1f2933; font-weight:600; cursor:pointer; }
+  header button.sec { background:#e2e8f0; }
+  header label { font-size:12px; opacity:.9; }
+  #wrap { display:flex; height:calc(100vh - 56px); }
+  #map { flex: 1 1 58%; min-width:300px; }
+  #panel { flex: 1 1 42%; max-width:720px; overflow:auto; background:#fff; border-left:1px solid var(--line); }
+  #status { font-size:12px; color:var(--muted); padding:8px 14px; border-bottom:1px solid var(--line); background:#f1f5f9; white-space:pre-line; }
+  .tabs { display:flex; border-bottom:1px solid var(--line); position:sticky; top:0; background:#fff; z-index:5; }
+  .tabs button { flex:1; padding:10px 6px; border:0; background:none; cursor:pointer; font-weight:600; color:var(--muted); border-bottom:3px solid transparent; }
+  .tabs button.on { color:var(--accent); border-color:var(--accent); }
+  .tab { display:none; padding:14px 16px 30px; }
+  .tab.on { display:block; }
+  h2 { font-size:15px; margin:18px 0 8px; color:var(--accent); }
+  h3 { font-size:13px; margin:14px 0 6px; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; margin-bottom:8px; }
+  th, td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#f8fafc; font-weight:600; color:#374151; }
+  td.n, th.n { text-align:right; white-space:nowrap; }
+  tr.click { cursor:pointer; }
+  tr.click:hover { background:#f0fdf4; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+  .kpi { border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .kpi .v { font-size:18px; font-weight:700; }
+  .kpi .l { font-size:11px; color:var(--muted); }
+  .pill { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11px; font-weight:600; }
+  .g4 { background:#dcfce7; color:#14532d; } .g3 { background:#e0f2fe; color:#075985; } .g2 { background:#fef9c3; color:#854d0e; } .g1 { background:#fee2e2; color:#991b1b; }
+  .note { font-size:12px; color:var(--muted); }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+  ul.notes li { margin-bottom:5px; }
+  .btnrow { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 12px; }
+  .btnrow button { padding:6px 12px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; font-size:12px; }
+  .routebox { background:#fff; border-radius:8px; box-shadow:0 2px 10px #0003; padding:8px 10px; max-width:290px; max-height:45vh; overflow:auto; font-size:12.5px; line-height:1.45; }
+  .routebox .big { font-size:16px; font-weight:700; color:#be123c; }
+  .routebox table { margin:4px 0 0; font-size:12px; }
+  .routebox button { margin-top:6px; padding:3px 10px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; font-size:11.5px; }
+  @media print { .routebox { display:none; } }
+  .routecard .leaflet-popup-content { margin:10px 12px; font-size:12.5px; line-height:1.5; }
+  .rc-hr { border:0; border-top:1px solid #e5e7eb; margin:6px 0; }
+  .rc-alt table { margin:2px 0 4px; font-size:11.5px; } .rc-alt td { padding:1px 6px 1px 0; border:0; }
+  .rc-big { font-size:20px; font-weight:800; color:#be123c; margin:2px 0; }
+  .routelabel { background:#be123c; color:#fff; border:0; font-weight:700; font-size:12px; padding:2px 7px; border-radius:10px; box-shadow:0 1px 4px #0004; }
+  .routelabel::before { display:none; }
+  .subject-icon { background:#dc2626; border:3px solid #fff; border-radius:50%; box-shadow:0 0 0 2px #dc2626; }
+  @media print {
+    header, .tabs, .btnrow, #status, #map { display:none !important; }
+    #wrap { display:block; height:auto; } #panel { max-width:none; border:0; }
+    .tab { display:block !important; page-break-after:always; }
+  }
+  @media (max-width: 900px) { #wrap { flex-direction:column; height:auto; } #map { height:55vh; } #panel { max-width:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Location Intelligence</h1>
+  <input id="coordIn" placeholder="Paste lat, long  (e.g. 12.9716, 77.5946) or a Google Maps link">
+  <label>Radius
+    <select id="radiusIn"><option value="2">2 km</option><option value="3">3 km</option><option value="5" selected>5 km</option><option value="8">8 km</option><option value="10">10 km</option><option value="15">15 km</option><option value="20">20 km</option></select>
+  </label>
+  <input id="ttKey" placeholder="TomTom key (optional, live traffic)" type="password">
+  <button id="goBtn">Generate</button>
+</header>
+<div id="wrap">
+  <div id="map"></div>
+  <div id="panel">
+    <div id="status">Paste coordinates and press Generate.</div>
+    <div class="tabs">
+      <button data-t="sum" class="on">Summary</button>
+      <button data-t="con">Connectivity</button>
+      <button data-t="soc">Social Infra</button>
+      <button data-t="ind">Industry</button>
+      <button data-t="land">Land Comps</button>
+      <button data-t="score">Scorecard</button>
+    </div>
+    <div class="tab on" id="t-sum"></div>
+    <div class="tab" id="t-con"></div>
+    <div class="tab" id="t-soc"></div>
+    <div class="tab" id="t-ind"></div>
+    <div class="tab" id="t-land"></div>
+    <div class="tab" id="t-score"></div>
+  </div>
+</div>
+<script>
+/* ===== injected by build_report.py ===== */
+const HUBCFG = /*HUBS_JSON*/{"city_centre": {"name": "Bengaluru centre (Vidhana Soudha)", "lat": 12.9796, "lon": 77.5907}, "hubs": [{"name": "Kempegowda Intl Airport (KIA)", "lat": 13.1989, "lon": 77.7068, "type": "airport", "max_km": 200}, {"name": "MG Road (CBD)", "lat": 12.9755, "lon": 77.6067, "type": "cbd", "max_km": 200}, {"name": "KSR Bengaluru City Rly Stn (Majestic)", "lat": 12.9781, "lon": 77.5695, "type": "rail", "max_km": 120}, {"name": "Whitefield (ITPL)", "lat": 12.9857, "lon": 77.737, "type": "employment", "max_km": 60}, {"name": "Electronic City (Phase 1)", "lat": 12.8452, "lon": 77.6602, "type": "employment", "max_km": 60}, {"name": "Manyata Tech Park", "lat": 13.0475, "lon": 77.6205, "type": "employment", "max_km": 60}, {"name": "Outer Ring Road (Marathahalli)", "lat": 12.9569, "lon": 77.7011, "type": "employment", "max_km": 60}, {"name": "Hebbal Flyover", "lat": 13.0358, "lon": 77.597, "type": "junction", "max_km": 60}, {"name": "Silk Board Junction", "lat": 12.9177, "lon": 77.6238, "type": "junction", "max_km": 60}]}/*END_HUBS*/;
+const EMBEDDED = /*DATA_JSON*/{"meta": {"lat": 13.195641, "lon": 77.222185, "radius_km": 20.0, "address": "Near Avverahalli / Agalakuppe, ~4 km south of Dobbaspet (Sompura), Nelamangala taluk, Bengaluru Rural, Karnataka 562111", "generated_at": "2026-12-07T06:14:09.797671+00:00", "source": "web research (places located via web search) · road distances & times routed: OSRM road network (computed 7 Dec 2026) · Google Maps drive times with traffic (Mon 7 Dec 2026, ~11:30 AM IST)", "traffic_source": "google", "peak_factor": 1.3, "traffic_note": "Google Maps drive times with traffic (Mon 7 Dec 2026, ~11:30 AM IST)", "routed": true}, "roads": [{"name": "State Highway 3", "ref": "SH3", "class": "primary", "distance_km": 1.5945716534314183, "access": [13.19123, 77.2362], "geometry": []}, {"name": "Bengaluru–Pune Highway (Tumakuru Rd)", "ref": "NH48", "class": "trunk", "distance_km": 3.9510772482919427, "access": [13.22076, 77.248], "geometry": []}, {"name": "Satellite Town Ring Road (Dabaspete–Hosur)", "ref": "NH648", "class": "trunk", "distance_km": 4.140156426506799, "access": [13.2278, 77.24146], "geometry": []}, {"name": "Old Dabaspete–Hosur Highway", "ref": "SH", "class": "primary", "distance_km": 8.658904048421842, "access": [13.24018, 77.2878], "geometry": []}], "hubs": [{"name": "NH48 access (Bengaluru–Tumakuru highway)", "lat": 13.22076, "lon": 77.248, "type": "highway", "distance_km": 3.9510772482919427, "traffic": "google", "best": 0, "routes": [{"distance_km": 7.0, "freeflow_min": 8.0, "via": "NH 48", "geometry": [[13.195641, 77.222185], [13.1934, 77.2279], [13.1932, 77.234], [13.1966, 77.2378], [13.2124, 77.2395], [13.2225, 77.2429], [13.2208, 77.248]], "peak_min": 13.0, "osrm_km": 7.29, "traffic_min": 13.0, "traffic_via": "NH 48", "osrm_via": "SH3 State Highway 3 → NH48 Pune Bangalore Highway"}]}, {"name": "NH648 STRR access (Dobbaspet junction)", "lat": 13.2278, "lon": 77.24146, "type": "highway", "distance_km": 4.140156426506799, "traffic": "heuristic", "best": 0, "routes": [{"distance_km": 5.78, "freeflow_min": 6.6, "via": "SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1935, 77.2276], [13.1931, 77.2336], [13.1952, 77.2377], [13.2091, 77.2396], [13.2193, 77.2429], [13.2278, 77.2415]], "peak_min": 8.58}]}, {"name": "Dobbespet railway station", "lat": 13.23284, "lon": 77.24892, "type": "rail", "distance_km": 5.048269540437672, "traffic": "heuristic", "best": 0, "routes": [{"distance_km": 6.97, "freeflow_min": 8.6, "via": "SH3 State Highway 3 → NH648 Dabaspete - Hosur Highway", "geometry": [[13.195641, 77.222185], [13.1933, 77.2285], [13.1931, 77.2357], [13.2049, 77.2394], [13.2174, 77.242], [13.228, 77.2414], [13.2325, 77.2489]], "peak_min": 11.18}]}, {"name": "Dobbaspet (Sompura) town centre", "lat": 13.22743, "lon": 77.24254, "type": "town", "distance_km": 4.165322120667672, "traffic": "google", "best": 0, "routes": [{"distance_km": 7.8, "freeflow_min": 7.4, "via": "SH 3", "geometry": [[13.195641, 77.222185], [13.1934, 77.2279], [13.1931, 77.2344], [13.1977, 77.2379], [13.2124, 77.2395], [13.2234, 77.2429], [13.2274, 77.2428]], "peak_min": 18.0, "osrm_km": 6.15, "traffic_min": 18.0, "traffic_via": "SH 3", "osrm_via": "SH3 State Highway 3 → NH648 Dabaspete - Hosur Highway"}]}, {"name": "Avverahalli / Dobbaspet KIADB industrial area", "lat": 13.19588, "lon": 77.25474, "type": "employment", "distance_km": 3.5244691118429285, "traffic": "google", "best": 0, "routes": [{"distance_km": 5.4, "freeflow_min": 7.9, "via": "NH 948A", "geometry": [[13.195641, 77.222185], [13.1938, 77.2272], [13.193, 77.2328], [13.1934, 77.2372], [13.2027, 77.2408], [13.1993, 77.248], [13.1961, 77.2547]], "peak_min": 11.0, "osrm_km": 5.33, "traffic_min": 11.0, "traffic_via": "NH 948A", "osrm_via": "SH3 State Highway 3"}]}, {"name": "Somapura KIADB industrial area", "lat": 13.22499, "lon": 77.26525, "type": "employment", "distance_km": 5.690642257738589, "traffic": "heuristic", "best": 0, "routes": [{"distance_km": 8.72, "freeflow_min": 12.3, "via": "SH3 State Highway 3 → NH48 Pune Bangalore Highway", "geometry": [[13.195641, 77.222185], [13.1933, 77.2285], [13.1931, 77.2357], [13.2056, 77.2394], [13.2176, 77.2421], [13.2187, 77.251], [13.2253, 77.2653]], "peak_min": 15.990000000000002}, {"distance_km": 10.86, "freeflow_min": 12.9, "via": "SH3 State Highway 3 → NH648 Dabaspete - Hosur Highway", "geometry": null, "peak_min": 16.77}]}, {"name": "Nelamangala town", "lat": 13.09797, "lon": 77.39456, "type": "town", "distance_km": 21.594625359241373, "traffic": "google", "best": 0, "routes": [{"distance_km": 33.9, "freeflow_min": 24.4, "via": "NH 948A and NH 75", "geometry": [[13.195641, 77.222185], [13.193, 77.2328], [13.2067, 77.2395], [13.2251, 77.243], [13.188, 77.2819], [13.171, 77.3076], [13.1461, 77.3422], [13.1234, 77.3664], [13.1052, 77.3846], [13.098, 77.3945]], "peak_min": 46.0, "osrm_km": 27.45, "traffic_min": 46.0, "traffic_via": "NH 948A and NH 75", "osrm_via": "NH48 Pune Bangalore Highway → SH3 State Highway 3 → Nelamangala Main Road"}]}, {"name": "Tumakuru city", "lat": 13.34008, "lon": 77.10062, "type": "town", "distance_km": 20.761696538751444, "traffic": "google", "best": 0, "routes": [{"distance_km": 29.4, "freeflow_min": 23.2, "via": "NH 48", "geometry": [[13.195641, 77.222185], [13.1931, 77.2336], [13.2094, 77.2396], [13.228, 77.2414], [13.2557, 77.2143], [13.2827, 77.1863], [13.3017, 77.1623], [13.3191, 77.1396], [13.3369, 77.1193], [13.3403, 77.1007]], "peak_min": 45.0, "osrm_km": 26.45, "traffic_min": 45.0, "traffic_via": "NH 48", "osrm_via": "NH48 → SH3 State Highway 3 → Bengaluru Honnavara Road"}]}, {"name": "Madavara (BIEC) metro — Green Line terminus", "lat": 13.05743, "lon": 77.47285, "type": "metro", "distance_km": 31.193010162507086, "traffic": "google", "best": 0, "routes": [{"distance_km": 43.2, "freeflow_min": 32.6, "via": "NH 948A and NH 75", "geometry": [[13.195641, 77.222185], [13.1932, 77.2338], [13.2104, 77.2394], [13.2159, 77.254], [13.1815, 77.2891], [13.1526, 77.3345], [13.1319, 77.3583], [13.1031, 77.3817], [13.079, 77.4271], [13.0573, 77.4728]], "peak_min": 53.0, "osrm_km": 37.26, "traffic_min": 53.0, "traffic_via": "NH 948A and NH 75", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → SH3 State Highway 3"}]}, {"name": "Kempegowda Intl Airport (KIA)", "lat": 13.1989, "lon": 77.7068, "type": "airport", "distance_km": 52.46481238780487, "traffic": "google", "best": 0, "routes": [{"distance_km": 74.5, "freeflow_min": 60.0, "via": "NH648 (STRR)", "geometry": [[13.195641, 77.222185], [13.1942, 77.2375], [13.2261, 77.2426], [13.2442, 77.3016], [13.2858, 77.4093], [13.3026, 77.5078], [13.2731, 77.5609], [13.2814, 77.6151], [13.2638, 77.683], [13.2533, 77.708], [13.2141, 77.6768], [13.1989, 77.7068]], "peak_min": 82.0, "osrm_km": 72.13, "traffic_min": 82.0, "traffic_via": "NH648 (STRR)", "osrm_via": "NH648 Dabaspete - Hosur Highway → NH648 Devanahalli Highway → NH44 Ballari Road"}]}, {"name": "MG Road (CBD)", "lat": 12.9755, "lon": 77.6067, "type": "cbd", "distance_km": 48.30709757528299, "traffic": "google", "best": 0, "routes": [{"distance_km": 64.3, "freeflow_min": 53.5, "via": "NH 75", "geometry": [[13.195641, 77.222185], [13.2004, 77.2384], [13.1985, 77.2712], [13.1558, 77.3292], [13.1161, 77.3734], [13.077, 77.4329], [13.0398, 77.5187], [13.0216, 77.552], [12.9939, 77.5558], [12.982, 77.5702], [12.9773, 77.59], [12.9755, 77.6067]], "peak_min": 110.0, "osrm_km": 57.82, "traffic_min": 110.0, "traffic_via": "NH 75", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → Goraguntepalya Flyover"}]}, {"name": "KSR Bengaluru City Rly Stn (Majestic)", "lat": 12.9781, "lon": 77.5695, "type": "rail", "distance_km": 44.722908160029064, "traffic": "google", "best": 0, "routes": [{"distance_km": 59.7, "freeflow_min": 48.5, "via": "NH 948A and NH 75", "geometry": [[13.195641, 77.222185], [13.195, 77.2377], [13.2195, 77.25], [13.1753, 77.3001], [13.1383, 77.3524], [13.0967, 77.387], [13.0625, 77.4591], [13.0349, 77.5292], [13.0211, 77.5523], [12.9976, 77.5534], [12.9824, 77.5679], [12.9781, 77.5698]], "peak_min": 100.0, "osrm_km": 53.66, "traffic_min": 100.0, "traffic_via": "NH 948A and NH 75", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → Goraguntepalya Flyover"}]}, {"name": "Hebbal Flyover", "lat": 13.0358, "lon": 77.597, "type": "junction", "distance_km": 44.31105715198311, "traffic": "google", "best": 0, "routes": [{"distance_km": 59.9, "freeflow_min": 50.8, "via": "NH 948A and NH 75", "geometry": [[13.195641, 77.222185], [13.1939, 77.2374], [13.2252, 77.243], [13.1789, 77.2933], [13.145, 77.3435], [13.1105, 77.3783], [13.0774, 77.432], [13.0437, 77.5111], [13.0376, 77.5417], [13.0465, 77.5653], [13.0425, 77.5792], [13.0358, 77.597]], "peak_min": 97.0, "osrm_km": 53.89, "traffic_min": 97.0, "traffic_via": "NH 948A and NH 75", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → NH75 Outer Ring Road"}]}, {"name": "Manyata Tech Park", "lat": 13.0475, "lon": 77.6205, "type": "employment", "distance_km": 46.172526328307846, "traffic": "google", "best": 0, "routes": [{"distance_km": 62.0, "freeflow_min": 52.9, "via": "NH 948A and NH 75", "geometry": [[13.195641, 77.222185], [13.1944, 77.2376], [13.2223, 77.2466], [13.1764, 77.2978], [13.14, 77.3502], [13.1034, 77.3816], [13.0698, 77.4463], [13.0399, 77.5186], [13.041, 77.5452], [13.0477, 77.578], [13.0439, 77.5999], [13.0474, 77.6205]], "peak_min": 97.0, "osrm_km": 56.0, "traffic_min": 97.0, "traffic_via": "NH 948A and NH 75", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → NH75 Outer Ring Road"}]}, {"name": "Outer Ring Road (Marathahalli)", "lat": 12.9569, "lon": 77.7011, "type": "employment", "distance_km": 58.27037774234345, "traffic": "google", "best": 0, "routes": [{"distance_km": 77.4, "freeflow_min": 66.5, "via": "NH 75", "geometry": [[13.195641, 77.222185], [13.2097, 77.2395], [13.1825, 77.2876], [13.1339, 77.3565], [13.0817, 77.4203], [13.0397, 77.5189], [13.0155, 77.5544], [13.0146, 77.5855], [12.9935, 77.6086], [12.9816, 77.6293], [12.9604, 77.6662], [12.9569, 77.7011]], "peak_min": 140.0, "osrm_km": 68.52, "traffic_min": 140.0, "traffic_via": "NH 75", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → Goraguntepalya Flyover"}]}, {"name": "Silk Board Junction", "lat": 12.9177, "lon": 77.6238, "type": "junction", "distance_km": 53.36352882400305, "traffic": "google", "best": 0, "routes": [{"distance_km": 92.6, "freeflow_min": 60.5, "via": "NH 75 and NH 48", "geometry": [[13.195641, 77.222185], [13.2094, 77.2396], [13.1848, 77.2851], [13.1363, 77.3546], [13.0853, 77.4126], [13.0414, 77.5168], [13.018, 77.5538], [12.9846, 77.5602], [12.9805, 77.5786], [12.9667, 77.5891], [12.9461, 77.6025], [12.9177, 77.6238]], "peak_min": 122.0, "osrm_km": 63.48, "traffic_min": 122.0, "traffic_via": "NH 75 and NH 48", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → Goraguntepalya Flyover"}, {"distance_km": 67.79, "freeflow_min": 63.3, "via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → Outer Ring Road", "geometry": null, "peak_min": 72.23280343090961}]}, {"name": "KWIN City (proposed)", "lat": 13.27461, "lon": 77.35689, "type": "employment", "distance_km": 17.020600648448514, "traffic": "google", "best": 0, "routes": [{"distance_km": 19.7, "freeflow_min": 17.6, "via": "NH648 (STRR)", "geometry": [[13.195641, 77.222185], [13.1933, 77.2281], [13.1931, 77.235], [13.2009, 77.2386], [13.2155, 77.241], [13.2259, 77.2427], [13.2301, 77.2502], [13.2397, 77.2907], [13.2505, 77.3097], [13.2746, 77.3568]], "peak_min": 27.0, "osrm_km": 19.73, "traffic_min": 27.0, "traffic_via": "NH648 (STRR)", "osrm_via": "NH648 Dabaspete - Hosur Highway → SH3 State Highway 3"}]}], "pois": {"schools": [{"name": "Jnanadhama School", "lat": 13.22234, "lon": 77.28913, "distance_km": 7.831522641929372, "kind": "school", "metro": false, "drive_min": 13.3, "road_km": 12.65, "routed": true}, {"name": "Government High School, Thyamagondlu", "lat": 13.22116, "lon": 77.30021, "distance_km": 8.910367048369896, "kind": "school", "metro": false, "drive_min": 18.384266754270634, "road_km": 11.137958810462369}, {"name": "Government LPS", "lat": 13.19568, "lon": 77.32108, "distance_km": 10.70627040996652, "kind": "school", "metro": false, "drive_min": 20.83322588372058, "road_km": 13.38283801245815}, {"name": "Government Lower Primary School, Minnpura", "lat": 13.168, "lon": 77.33216, "distance_km": 12.29675789466156, "kind": "school", "metro": false, "drive_min": 23.00207245375927, "road_km": 15.37094736832695}, {"name": "Sri Karithimmaraya Swamy High School", "lat": 13.1466, "lon": 77.33813, "distance_km": 13.68659379114422, "kind": "school", "metro": false, "drive_min": 24.897303221690173, "road_km": 17.108242238930277}, {"name": "Sri Chaitanya Techno School, Tumakuru", "lat": 13.31005, "lon": 77.14878, "distance_km": 14.998761129527754, "kind": "school", "metro": false, "drive_min": 26.6866223194859, "road_km": 18.74845141190969}, {"name": "Kyathasandra Government School", "lat": 13.31349, "lon": 77.14522, "distance_km": 15.527765767274612, "kind": "school", "metro": false, "drive_min": 27.407992280049797, "road_km": 19.409707209093266}], "colleges": [{"name": "Maskal School & Junior College", "lat": 13.20516, "lon": 77.1796, "distance_km": 4.730067379001666, "kind": "school & PU college", "metro": false, "drive_min": 8.2, "road_km": 5.4, "routed": true}, {"name": "Government First Grade College, Thyamagondlu", "lat": 13.21768, "lon": 77.30038, "distance_km": 8.81252328388548, "kind": "degree college", "metro": false, "drive_min": 18.250843439064614, "road_km": 11.01565410485685}, {"name": "Sri Siddeshwara ITI", "lat": 13.21502, "lon": 77.304, "distance_km": 9.115221320493205, "kind": "ITI", "metro": false, "drive_min": 18.66361348898424, "road_km": 11.394026650616507}, {"name": "Sri Siddhartha Institute of Medical Sciences (T Begur)", "lat": 13.16314, "lon": 77.3217, "distance_km": 11.364065508432809, "kind": "medical college", "metro": false, "drive_min": 25.0, "road_km": 14.9, "routed": true}, {"name": "HMS Institute of Technology", "lat": 13.29779, "lon": 77.16487, "distance_km": 12.942124432578222, "kind": "engineering", "metro": false, "drive_min": 23.88211773273654, "road_km": 16.17765554072278}, {"name": "Suffah College of Pharmacy", "lat": 13.28597, "lon": 77.08944, "distance_km": 17.530798681611923, "kind": "pharmacy", "metro": false, "drive_min": 30.139400799600676, "road_km": 21.913498352014905}, {"name": "Siddaganga Institute of Technology", "lat": 13.32822, "lon": 77.12569, "distance_km": 18.06650945453238, "kind": "engineering (university-grade)", "metro": false, "drive_min": 20.8, "road_km": 23.62, "routed": true}, {"name": "Tumkur University", "lat": 13.33876, "lon": 77.12053, "distance_km": 19.34681024622048, "kind": "university", "metro": false, "drive_min": 32.61578020588507, "road_km": 24.1835128077756}], "hospitals": [{"name": "Primary Health Centre (Mahimapura side)", "lat": 13.17888, "lon": 77.23113, "distance_km": 2.1003183558360505, "kind": "primary health centre", "metro": false, "drive_min": 4.500682191077251, "road_km": 2.625397944795063}, {"name": "Mohit Health Care Centre & Hospital", "lat": 13.22166, "lon": 77.24289, "distance_km": 3.65982110793778, "kind": "hospital", "metro": false, "drive_min": 7.842473802723814, "road_km": 4.574776384922225}, {"name": "Manav Charitable Hospital", "lat": 13.21701, "lon": 77.25067, "distance_km": 3.892902535373115, "kind": "hospital", "metro": false, "drive_min": 8.3, "road_km": 6.46, "routed": true}, {"name": "Government PHC, Dobbaspet", "lat": 13.22999, "lon": 77.24185, "distance_km": 4.372609206891977, "kind": "primary health centre", "metro": false, "drive_min": 9.369876871911378, "road_km": 5.465761508614971}, {"name": "WeCare Multispeciality Hospital", "lat": 13.23447, "lon": 77.2413, "distance_km": 4.787815382017642, "kind": "multispeciality", "metro": false, "drive_min": 7.4, "road_km": 6.59, "routed": true}, {"name": "Community Health Centre, Thyamagondlu", "lat": 13.21588, "lon": 77.30052, "distance_km": 8.773652557234486, "kind": "community health centre", "metro": false, "drive_min": 14.0, "road_km": 13.65, "routed": true}, {"name": "Sri Siddhartha Medical College Hospital (T Begur)", "lat": 13.16314, "lon": 77.3217, "distance_km": 11.364065508432809, "kind": "teaching hospital", "metro": false, "drive_min": 25.0, "road_km": 14.9, "routed": true}, {"name": "Snehalaya Hospital, Solur", "lat": 13.07413, "lon": 77.24064, "distance_km": 13.658395658185864, "kind": "hospital", "metro": false, "drive_min": 24.8588512222015, "road_km": 17.07299457273233}, {"name": "Madalakote Government Hospital", "lat": 13.10955, "lon": 77.31298, "distance_km": 13.721902671167818, "kind": "government", "metro": false, "drive_min": 24.94545169444962, "road_km": 17.15237833895977}, {"name": "Government Hospital, Tadasigatta", "lat": 13.22583, "lon": 77.34788, "distance_km": 14.01473178950014, "kind": "government", "metro": false, "drive_min": 25.344764128539147, "road_km": 17.518414736875172}, {"name": "Soluru Government Hospital", "lat": 13.06934, "lon": 77.24179, "distance_km": 14.203582848037039, "kind": "government", "metro": false, "drive_min": 25.602288299271287, "road_km": 17.754478560046298}, {"name": "Kyathasandra Government Hospital", "lat": 13.31415, "lon": 77.14475, "distance_km": 15.616984065145356, "kind": "government", "metro": false, "drive_min": 27.529653595328085, "road_km": 19.521230081431696}, {"name": "Government Hospital, Urdigere", "lat": 13.34424, "lon": 77.23136, "distance_km": 16.553264241727113, "kind": "government", "metro": false, "drive_min": 28.80639929066684, "road_km": 20.69158030215889}, {"name": "Siddaganga Hospital, Tumakuru", "lat": 13.33978, "lon": 77.11319, "distance_km": 19.9005462831941, "kind": "multispeciality", "metro": false, "drive_min": 39.0, "road_km": 25.1, "routed": true}], "clinics": [], "malls": [], "entertainment": [], "parks": [], "daily": [{"name": "PDS shop, Thyamagondlu", "lat": 13.21564, "lon": 77.30169, "distance_km": 8.8894226420338, "kind": "ration shop", "metro": false, "drive_min": 18.35570620017596, "road_km": 11.11177830254225}, {"name": "More supermarket, Tumakuru", "lat": 13.32878, "lon": 77.12251, "distance_km": 18.31790191231866, "kind": "supermarket", "metro": false, "drive_min": 31.212723386928044, "road_km": 22.897377390398326}], "transit": [{"name": "Dobbespet railway station", "lat": 13.23284, "lon": 77.24892, "distance_km": 5.048269540437672, "kind": "railway station", "metro": false, "drive_min": 8.6, "road_km": 6.97, "routed": true}, {"name": "Nidvanda railway station", "lat": 13.2447, "lon": 77.27295, "distance_km": 7.743101655699528, "kind": "railway station", "metro": false, "drive_min": 10.4, "road_km": 10.43, "routed": true}, {"name": "Muddalinganahalli halt", "lat": 13.24286, "lon": 77.29443, "distance_km": 9.419487225760689, "kind": "railway station", "metro": false, "drive_min": 19.07852154162172, "road_km": 11.774359032200861}, {"name": "Hirehalli railway station", "lat": 13.28066, "lon": 77.18878, "distance_km": 10.12155203905764, "kind": "railway station", "metro": false, "drive_min": 13.1, "road_km": 14.26, "routed": true}, {"name": "Doddabele railway station", "lat": 13.2167, "lon": 77.35187, "distance_km": 14.232909097887838, "kind": "railway station", "metro": false, "drive_min": 25.642278639976922, "road_km": 17.791136372359798}, {"name": "Solur railway station", "lat": 13.0698, "lon": 77.25867, "distance_km": 14.539940347671985, "kind": "railway station", "metro": false, "drive_min": 20.9, "road_km": 20.03, "routed": true}, {"name": "Kyatsandra railway station", "lat": 13.31561, "lon": 77.14775, "distance_km": 15.583889991148123, "kind": "railway station", "metro": false, "drive_min": 27.484525312604582, "road_km": 19.479862488935154}, {"name": "Bhairanayakanahalli halt", "lat": 13.19398, "lon": 77.38279, "distance_km": 17.38797098742338, "kind": "railway station", "metro": false, "drive_min": 29.944635762070845, "road_km": 21.734963734279226}, {"name": "Madavara (BIEC) metro station — Green Line terminus", "lat": 13.05743, "lon": 77.47285, "distance_km": 31.193010162507086, "kind": "metro station", "metro": true, "drive_min": 53.0, "road_km": 43.2, "routed": true}], "safety": [{"name": "Dobbespet Police Station", "lat": 13.23075, "lon": 77.24255, "distance_km": 4.483385376245904, "kind": "police", "metro": false, "drive_min": 9.607254377669795, "road_km": 5.60423172030738}, {"name": "Rural Police Station, Thyamagondlu", "lat": 13.21583, "lon": 77.30064, "distance_km": 8.784787533068936, "kind": "police", "metro": false, "drive_min": 18.213021960678418, "road_km": 10.98098441633617}], "landprojects": [{"name": "Prestige Dobbaspet", "lat": 13.22743, "lon": 77.24254, "type": "apartments (township)", "developer": "Prestige Group", "size": "~50 acres · ~3,800 flats · 16 towers (reported)", "price": "TBA — 3 BHK 1,500–1,900 sq ft", "approval": "RERA awaited", "status": "pre-launch / EOI", "coord_quality": "locality", "source": "https://www.prestigedobbaspet.com/", "distance_km": 4.165322120667672, "drive_min": 18.0, "road_km": 7.8, "routed": true}, {"name": "Sattva Dabaspete", "lat": 13.22743, "lon": 77.24254, "type": "plotted development", "developer": "Sattva Group", "size": "~100 acres (reported)", "price": "TBA", "approval": "RERA not confirmed", "status": "pre-launch", "coord_quality": "locality", "source": "https://www.sattvadabaspete.com/", "distance_km": 4.165322120667672, "drive_min": 18.0, "road_km": 7.8, "routed": true}, {"name": "INARA Farms (Saffron)", "lat": 13.22743, "lon": 77.24254, "type": "managed farmland", "developer": "INARA Farms", "size": "multiple managed farm plots", "price": "₹22–30 L per plot (classified ads)", "approval": "–", "status": "pre-launch offer", "coord_quality": "locality", "source": "https://www.olx.in/en-in/dabaspete_g5458122/properties_c3", "distance_km": 4.165322120667672, "drive_min": 18.0, "road_km": 7.8, "routed": true}, {"name": "Developed farm plots, Dabaspete (resale)", "lat": 13.22743, "lon": 77.24254, "type": "farm plots", "developer": "individual sellers", "size": "6,000 sq ft plot", "price": "₹45 L (~₹750/sq ft)", "approval": "agri title", "status": "resale", "coord_quality": "locality", "source": "https://www.99acres.com/agricultural-land-in-dabaspete-bangalore-north-ffid", "distance_km": 4.165322120667672, "drive_min": 18.0, "road_km": 7.8, "routed": true}, {"name": "SLV Enclave, Dobbaspet", "lat": 13.22743, "lon": 77.24254, "type": "plotted development", "developer": "–", "size": "1,320 sq ft plots", "price": "₹32.99 L (~₹2,500/sq ft)", "approval": "DTCP / A-khata (as advertised)", "status": "selling", "coord_quality": "locality", "source": "https://www.99acres.com/residential-land-in-dabaspete-bangalore-north-ffid", "distance_km": 4.165322120667672, "drive_min": 18.0, "road_km": 7.8, "routed": true}, {"name": "KNS Samooha Phase I", "lat": 13.124953, "lon": 77.381413, "type": "plotted development", "developer": "KNS Vintage Infra", "size": "plots 56–425 sq m", "price": "on request", "approval": "RERA …/PR/060325/007551", "status": "completion Aug 2029", "source": "https://1acre.in/rera-approved-layouts/karnataka/kns-samooha-phase-i-nelamangala-15968", "distance_km": 18.947598164544996, "drive_min": 26.8, "road_km": 27.84, "routed": true}, {"name": "Sattva Green Groves", "lat": 13.116099, "lon": 77.380373, "type": "plotted development", "developer": "Sattva Group", "size": "44.94 acres · 735 plots (600–1,936 sq ft)", "price": "₹84.7 L–1.05 Cr (~₹7,000/sq ft)", "approval": "RERA PRM/KA/RERA/1250/307/PR/040524/006863", "status": "possession Sep 2026", "source": "https://1acre.in/rera-approved-layouts/karnataka/green-groves-nelamangala-15707", "distance_km": 19.276883713552053, "drive_min": 49.0, "road_km": 36.1, "routed": true}, {"name": "JD Ashwasurya Lavish", "lat": 13.064475, "lon": 77.353328, "type": "plotted development", "developer": "JD Developers & Promoters", "size": "plots 84–1,293 sq m", "price": "on request", "approval": "RERA …/PR/071124/007208", "status": "completion Sep 2026", "source": "https://1acre.in/rera-approved-layouts/karnataka/jd-ashwasurya-lavish-nelamangala-15994", "distance_km": 20.356723819971286, "drive_min": 28.5, "road_km": 32.09, "routed": true}, {"name": "Ashwasurya Legacy", "lat": 13.160655, "lon": 77.411504, "type": "plotted development", "developer": "Suryakalpa Ventures", "size": "plots 88–1,080 sq m", "price": "on request", "approval": "RERA …/PR/061125/008231", "status": "completion Dec 2029", "source": "https://1acre.in/rera-approved-layouts/karnataka/ashwasurya-legacy-nelamangala-16359", "distance_km": 20.862859443558644, "drive_min": 30.3, "road_km": 33.41, "routed": true}, {"name": "Nesara Farms (Nelamangala–Kunigal Rd)", "lat": 13.09797, "lon": 77.39456, "type": "farm villa plots", "developer": "Nesara Farms", "size": "–", "price": "–", "approval": "–", "status": "launching", "coord_quality": "locality", "source": "https://www.realestateindia.com/bangalore-property/farm-land-for-sale-in-nelamangala.htm", "distance_km": 21.594625359241373, "drive_min": 46.0, "road_km": 33.9, "routed": true}, {"name": "Nischitha Inchara Farms", "lat": 13.09797, "lon": 77.39456, "type": "plotted development (farm-themed)", "developer": "Nischitha Properties", "size": "7 acres · 45 units", "price": "from ₹65 L", "approval": "BMRDA", "status": "completed", "coord_quality": "locality", "source": "https://www.getrightproperty.com/residential/projects/bengaluru/nelamangala/nischitha-inchara-farms-670cc2884ea1550844e93d9440a85bc9", "distance_km": 21.594625359241373, "drive_min": 46.0, "road_km": 33.9, "routed": true}, {"name": "Ashwasurya Yashas", "lat": 13.09797, "lon": 77.39456, "type": "apartments", "developer": "Ashwasurya", "size": "~1,200 sq ft units", "price": "₹31.8–39.75 L", "approval": "–", "status": "selling", "coord_quality": "locality", "source": "https://housing.com/in/buy/projects/tumkur_road_nelamangala", "distance_km": 21.594625359241373, "drive_min": 46.0, "road_km": 33.9, "routed": true}, {"name": "Nairuthya Whispering Wood, Honnasandra", "lat": 13.03774, "lon": 77.3402, "type": "plantation farm plots (managed)", "developer": "Earth Heritage", "size": "5 acres", "price": "–", "approval": "–", "status": "selling", "coord_quality": "locality", "source": "https://www.realestateindia.com/bangalore-property/farm-land-for-sale-in-nelamangala.htm", "distance_km": 21.716626705972125, "drive_min": 32.0, "road_km": 29.75, "routed": true}, {"name": "Amara Ventures layout, Mallarabanavadi (Kunigal Rd)", "lat": 13.0736, "lon": 77.37946, "type": "plotted development", "developer": "SVD Group / Amara Ventures", "size": "2 acres · 12 sites", "price": "₹42 L per 1,200 sq ft (~₹3,500/sq ft)", "approval": "BMRDA (as advertised)", "status": "selling", "coord_quality": "locality", "source": "https://property.sulekha.com/bmrda-approved-plots-for-sale/nelamangala-bangalore", "distance_km": 21.77608191532694, "drive_min": 27.9, "road_km": 30.53, "routed": true}, {"name": "Hebbur plotted layouts (Tumkur Rd)", "lat": 13.154504, "lon": 77.022437, "type": "plotted development", "developer": "various", "size": "1,000–2,500 sq ft plots", "price": "₹30–34 L per plot", "approval": "–", "status": "resale / selling", "coord_quality": "locality", "source": "https://www.squareyards.com/sale/property-for-sale-in-tumkur", "distance_km": 22.104788477216694, "drive_min": 35.2, "road_km": 28.13, "routed": true}, {"name": "DS Max Sky Mangalam, Binnamangala", "lat": 13.08739, "lon": 77.41245, "type": "apartments", "developer": "DS-MAX Properties", "size": "–", "price": "announced at launch", "approval": "–", "status": "upcoming", "coord_quality": "locality", "source": "https://dsmaxskymangalam.com/", "distance_km": 23.86103602100575, "drive_min": 27.2, "road_km": 31.63, "routed": true}, {"name": "Apollo Address", "lat": 13.033325, "lon": 77.377513, "type": "plotted development (villa plots)", "developer": "Address Maker / Indus Valley Properties", "size": "362 plots, 1,200–1,800 sq ft", "price": "from ₹62.37 L", "approval": "RERA …/PR/180826/008874", "status": "completion Jul 2030", "source": "https://1acre.in/rera-approved-layouts/karnataka/apollo-address-nelamangala-16545", "distance_km": 24.672033508316936, "drive_min": 38.0, "road_km": 37.05, "routed": true}, {"name": "Arvind Lakeview (Sondekoppa Rd)", "lat": 13.04115, "lon": 77.39155, "type": "plotted development", "developer": "Arvind", "size": "32 acres · 522 plots", "price": "–", "approval": "BMRDA + RERA (as advertised)", "status": "ready for registration", "coord_quality": "locality", "source": "https://www.99acres.com/residential-land-in-nelamangala-bangalore-west-ffid", "distance_km": 25.12964433405015, "drive_min": 30.3, "road_km": 33.8, "routed": true}, {"name": "Mogg's Terrahill, Kunigal", "lat": 13.02602, "lon": 77.02227, "type": "managed farmland", "developer": "Mogg's Estates", "size": "40 acres · 100+ plots", "price": "₹52 L (7,429 sq ft) – ₹1.22 Cr (17,424 sq ft)", "approval": "–", "status": "new launch", "coord_quality": "locality", "source": "https://avacasa.life/nelamangala/moggs-terra-hills", "distance_km": 28.713456981853692, "drive_min": 71.0, "road_km": 49.9, "routed": true}], "industries": [{"name": "Avverahalli Industrial Area (KIADB Dobbaspet)", "lat": 13.19588, "lon": 77.25474, "kind": "KIADB industrial area", "sector": "Engineering, electrical equipment, auto suppliers, warehouses — ~300 units across the Dabaspet belt", "status": "operational", "source": "https://www.businessesindustrial.com/dabaspet-industrial-area-bengaluru/", "distance_km": 3.5244691118429285, "drive_min": 11.0, "road_km": 5.4, "routed": true}, {"name": "TD Power Systems", "lat": 13.19588, "lon": 77.25474, "kind": "factory (KIADB plots 27–29)", "sector": "Generators & motors", "status": "operational", "coord_quality": "locality", "source": "https://www.businessesindustrial.com/dabaspet-industrial-area-bengaluru/", "distance_km": 3.5244691118429285, "drive_min": 11.0, "road_km": 5.4, "routed": true}, {"name": "Machanahalli Industrial Area", "lat": 13.17729, "lon": 77.25411, "kind": "KIADB industrial area", "sector": "Next KIADB phase (7th) proposed here", "status": "operational edge; 7th phase proposed (EC under consideration)", "source": "OSM", "distance_km": 4.013699800416402, "drive_min": 8.9, "road_km": 6.37, "routed": true}, {"name": "Sami Labs", "lat": 13.21964, "lon": 77.25099, "kind": "factory", "sector": "Nutraceutical / herbal extracts", "status": "operational", "source": "OSM", "distance_km": 4.104230746958563, "drive_min": 8.794780172054065, "road_km": 5.130288433698204}, {"name": "Emmvee solar cell & module plant", "lat": 13.22743, "lon": 77.24254, "kind": "factory (KIADB Dabaspet)", "sector": "Solar cells & modules — ~500,000 sq ft plant, part of 1.5 GW cell / 3 GW module expansion", "status": "operational / expanding", "coord_quality": "locality", "source": "https://emmvee.com/emmvee-breaks-ground-on-new-solar-cell-module-manufacturing-project/", "distance_km": 4.165322120667672, "drive_min": 18.0, "road_km": 7.8, "routed": true}, {"name": "KK Wind Solutions", "lat": 13.22743, "lon": 77.24254, "kind": "factory", "sector": "Wind-turbine electrical systems — 11,000 m², up to 400 jobs", "status": "operational", "coord_quality": "locality", "source": "research (company announcement)", "distance_km": 4.165322120667672, "drive_min": 18.0, "road_km": 7.8, "routed": true}, {"name": "Horizon Industrial Parks – Dabaspet (Blackstone)", "lat": 13.22743, "lon": 77.24254, "kind": "logistics / industrial park", "sector": "Grade-A warehousing, ~3.2 mn sq ft leasable; beside SH-948A, ~2.5 km off NH-48", "status": "operational / phased", "coord_quality": "locality", "source": "https://www.businessesindustrial.com/dabaspet-industrial-area-bengaluru/", "distance_km": 4.165322120667672, "drive_min": 18.0, "road_km": 7.8, "routed": true}, {"name": "Jindal Aluminium", "lat": 13.21837, "lon": 77.25421, "kind": "factory", "sector": "Aluminium extrusions", "status": "operational", "source": "OSM", "distance_km": 4.29027038098737, "drive_min": 9.19343653068722, "road_km": 5.362837976234212}, {"name": "Maruti Suzuki facility (as mapped in OSM)", "lat": 13.21839, "lon": 77.25738, "kind": "factory", "sector": "Automotive", "status": "operational", "source": "OSM", "distance_km": 4.573272082019789, "drive_min": 9.799868747185263, "road_km": 5.716590102524737}, {"name": "Somapura Industrial Area (KIADB Sompura 1st & 2nd stage)", "lat": 13.22499, "lon": 77.26525, "kind": "KIADB industrial area", "sector": "Triveni Turbine, Varna Coats, Buildmet Fibres, MSMEs", "status": "operational", "source": "https://www.businessesindustrial.com/dabaspet-industrial-area-bengaluru/", "distance_km": 5.690642257738589, "drive_min": 12.3, "road_km": 8.72, "routed": true}, {"name": "Triveni Turbine", "lat": 13.22499, "lon": 77.26525, "kind": "factory (Sompura 2nd stage)", "sector": "Steam turbines", "status": "operational", "coord_quality": "locality", "source": "https://www.businessesindustrial.com/dabaspet-industrial-area-bengaluru/", "distance_km": 5.690642257738589, "drive_min": 12.3, "road_km": 8.72, "routed": true}, {"name": "Varna Coats", "lat": 13.22499, "lon": 77.26525, "kind": "factory (Sompura 1st stage)", "sector": "Paints — 160,000 sq ft plant", "status": "operational", "coord_quality": "locality", "source": "https://www.varnapaints.com/infrastructure-1", "distance_km": 5.690642257738589, "drive_min": 12.3, "road_km": 8.72, "routed": true}, {"name": "Satrac Engineering", "lat": 13.2355, "lon": 77.2736, "kind": "factory (Dabaspet 3rd phase, Niduvanda)", "sector": "Engineering", "status": "operational", "coord_quality": "locality", "source": "https://www.credhive.in/ind/corporate/U29210KA1997PTC023086/SATRAC%20ENGINEERING%20PRIVATE%20LIMITED/overview", "distance_km": 7.114806566058469, "drive_min": 15.246014070125291, "road_km": 8.893508207573086}, {"name": "Hirehalli KIADB Industrial Area", "lat": 13.28066, "lon": 77.18878, "kind": "KIADB industrial area", "sector": "Kirloskar Electrical, CIPSA-RIC (auto), INCAP contract manufacturing", "status": "operational", "coord_quality": "locality", "source": "https://housing.com/news/companies-in-tumkur", "distance_km": 10.12155203905764, "drive_min": 13.1, "road_km": 14.26, "routed": true}, {"name": "Kirloskar Electric, Ghovanahalli", "lat": 13.1778, "lon": 77.32284, "kind": "factory", "sector": "Electrical machines", "status": "operational", "source": "OSM", "distance_km": 11.076309229376319, "drive_min": 19.7, "road_km": 18.14, "routed": true}, {"name": "Armes Maini Storage Systems", "lat": 13.18557, "lon": 77.32528, "kind": "factory", "sector": "Storage / racking systems", "status": "operational", "source": "OSM", "distance_km": 11.217226375219601, "drive_min": 21.5299840181566, "road_km": 14.021532969024502}, {"name": "Tadimetty Aromatics", "lat": 13.28863, "lon": 77.17894, "kind": "factory", "sector": "Aromatic chemicals", "status": "operational", "source": "OSM", "distance_km": 11.350031155151264, "drive_min": 21.711081445336138, "road_km": 14.18753894393908}, {"name": "Chamundi Die Cast", "lat": 13.29391, "lon": 77.1737, "kind": "factory", "sector": "Die casting", "status": "operational", "source": "OSM", "distance_km": 12.12187537501865, "drive_min": 15.0, "road_km": 16.5, "routed": true}, {"name": "Obalapura Industrial Area", "lat": 13.24081, "lon": 77.3263, "kind": "industrial area", "sector": "–", "status": "operational", "source": "OSM", "distance_km": 12.338828644707295, "drive_min": 17.3, "road_km": 16.5, "routed": true}, {"name": "PepsiCo bottling plant", "lat": 13.1413, "lon": 77.3423, "kind": "factory", "sector": "Beverages", "status": "operational", "source": "OSM", "distance_km": 14.340165711394807, "drive_min": 18.7, "road_km": 21.03, "routed": true}, {"name": "KWIN City (Knowledge, Wellbeing & Innovation City)", "lat": 13.27461, "lon": 77.35689, "kind": "planned knowledge city", "sector": "Universities, health, life-sciences park, R&D — 5,800 acres between Dobbaspet and Doddaballapur", "status": "proposed (first 500 acres targeted)", "source": "https://www.deccanherald.com/india/karnataka/govt-sets-18-month-target-to-get-500-acres-ready-for-kwin-city-3405064", "distance_km": 17.020600648448514, "drive_min": 27.0, "road_km": 19.7, "routed": true}, {"name": "United Breweries", "lat": 13.11832, "lon": 77.37346, "kind": "factory", "sector": "Brewery", "status": "operational", "source": "OSM", "distance_km": 18.498843910249526, "drive_min": 31.459462475015584, "road_km": 23.123554887811906}, {"name": "Denso Kirloskar", "lat": 13.11428, "lon": 77.37702, "kind": "factory", "sector": "Auto components", "status": "operational", "source": "OSM", "distance_km": 19.050307952229986, "drive_min": 32.21145889589803, "road_km": 23.812884940287482}, {"name": "ABB India (Nelamangala)", "lat": 13.1149, "lon": 77.38249, "kind": "factory", "sector": "Electrical equipment", "status": "operational", "source": "OSM", "distance_km": 19.541767011908878, "drive_min": 22.8, "road_km": 25.94, "routed": true}]}, "nearest": {"towns": [{"name": "Dobbaspet (Sompura)", "type": "town", "lat": 13.22743, "lon": 77.24254, "distance_km": 4.165322120667672, "road_km": 7.8, "drive_min": 18.0, "routed": true}, {"name": "Thyamagondlu", "type": "town", "lat": 13.21164, "lon": 77.29675, "distance_km": 8.265779348351183, "road_km": 13.43, "drive_min": 15.1, "routed": true}, {"name": "Madalakote", "type": "town", "lat": 13.11495, "lon": 77.31078, "distance_km": 13.134914855581506}, {"name": "Tumakuru", "type": "town", "lat": 13.34008, "lon": 77.10062, "distance_km": 20.761696538751444, "road_km": 29.4, "drive_min": 45.0, "routed": true}, {"name": "Nelamangala", "type": "town", "lat": 13.09797, "lon": 77.39456, "distance_km": 21.594625359241373, "road_km": 33.9, "drive_min": 46.0, "routed": true}, {"name": "Kunigal", "type": "town", "lat": 13.02602, "lon": 77.02227, "distance_km": 28.713456981853692, "road_km": 49.9, "drive_min": 71.0, "routed": true}], "metro": {"name": "Madavara (BIEC) metro station — Green Line terminus", "lat": 13.05743, "lon": 77.47285, "distance_km": 31.193010162507086, "kind": "metro station", "metro": true, "drive_min": 48.769689182639524, "road_km": 38.991262703133856}, "rail": {"name": "Dobbespet railway station", "lat": 13.23284, "lon": 77.24892, "distance_km": 5.048269540437672, "kind": "railway station", "metro": false, "drive_min": 10.817720443795011, "road_km": 6.31033692554709}, "highway": {"name": "Bengaluru–Pune Highway (Tumakuru Rd)", "ref": "NH48", "distance_km": 3.9510772482919427, "access": [13.22076, 77.248]}}, "calib": [[13.1989, 77.7068, 1.367], [12.9755, 77.6067, 2.056], [12.9781, 77.5695, 2.062], [12.9857, 77.737, 1.775], [12.8452, 77.6602, 1.664], [13.0475, 77.6205, 1.834], [12.9569, 77.7011, 2.105], [13.0358, 77.597, 1.909], [12.9177, 77.6238, 2.017], [13.22076, 77.248, 1.625], [13.22743, 77.24254, 2.432], [13.09797, 77.39456, 1.885], [13.34008, 77.10062, 1.94], [13.02602, 77.02227, 1.859], [13.19588, 77.25474, 1.392], [13.27461, 77.35689, 1.534], [13.16314, 77.3217, 1.736], [13.33978, 77.11319, 1.789], [13.1161, 77.38037, 2.13], [13.05743, 77.47285, 1.626]], "routes": {"13.19890,77.70680": {"lat": 13.1989, "lon": 77.7068, "routes": [{"distance_km": 74.5, "freeflow_min": 60.0, "via": "NH648 (STRR)", "geometry": [[13.195641, 77.222185], [13.1942, 77.2375], [13.2261, 77.2426], [13.2442, 77.3016], [13.2858, 77.4093], [13.3026, 77.5078], [13.2731, 77.5609], [13.2814, 77.6151], [13.2638, 77.683], [13.2533, 77.708], [13.2141, 77.6768], [13.1989, 77.7068]], "peak_min": 82.0, "osrm_km": 72.13, "traffic_min": 82.0, "traffic_via": "NH648 (STRR)", "osrm_via": "NH648 Dabaspete - Hosur Highway → NH648 Devanahalli Highway → NH44 Ballari Road"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "12.97550,77.60670": {"lat": 12.9755, "lon": 77.6067, "routes": [{"distance_km": 64.3, "freeflow_min": 53.5, "via": "NH 75", "geometry": [[13.195641, 77.222185], [13.2004, 77.2384], [13.1985, 77.2712], [13.1558, 77.3292], [13.1161, 77.3734], [13.077, 77.4329], [13.0398, 77.5187], [13.0216, 77.552], [12.9939, 77.5558], [12.982, 77.5702], [12.9773, 77.59], [12.9755, 77.6067]], "peak_min": 110.0, "osrm_km": 57.82, "traffic_min": 110.0, "traffic_via": "NH 75", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → Goraguntepalya Flyover"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "12.97810,77.56950": {"lat": 12.9781, "lon": 77.5695, "routes": [{"distance_km": 59.7, "freeflow_min": 48.5, "via": "NH 948A and NH 75", "geometry": [[13.195641, 77.222185], [13.195, 77.2377], [13.2195, 77.25], [13.1753, 77.3001], [13.1383, 77.3524], [13.0967, 77.387], [13.0625, 77.4591], [13.0349, 77.5292], [13.0211, 77.5523], [12.9976, 77.5534], [12.9824, 77.5679], [12.9781, 77.5698]], "peak_min": 100.0, "osrm_km": 53.66, "traffic_min": 100.0, "traffic_via": "NH 948A and NH 75", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → Goraguntepalya Flyover"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "12.98570,77.73700": {"lat": 12.9857, "lon": 77.737, "routes": [{"distance_km": 106.0, "freeflow_min": 69.3, "via": "NH648 (STRR)", "geometry": [[13.195641, 77.222185], [13.217, 77.2418], [13.1698, 77.3094], [13.1093, 77.379], [13.0489, 77.497], [13.0219, 77.5519], [13.0146, 77.5845], [12.9915, 77.6117], [12.9848, 77.6425], [12.998, 77.6894], [12.9923, 77.7178], [12.9866, 77.737]], "peak_min": 123.0, "osrm_km": 71.73, "traffic_min": 123.0, "traffic_via": "NH648 (STRR)", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → Whitefield Road"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "12.84520,77.66020": {"lat": 12.8452, "lon": 77.6602, "routes": [{"distance_km": 87.9, "freeflow_min": 64.9, "via": "NH 75 and NH 48", "geometry": [[13.195641, 77.222185], [13.2097, 77.2395], [13.1832, 77.2867], [13.1346, 77.3559], [13.0825, 77.4187], [13.0427, 77.4754], [12.968, 77.4714], [12.8984, 77.4732], [12.8538, 77.5412], [12.854, 77.6053], [12.8579, 77.6613], [12.8452, 77.6602]], "peak_min": 108.0, "osrm_km": 81.59, "traffic_min": 108.0, "traffic_via": "NH 75 and NH 48", "osrm_via": "NICE Road → NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.04750,77.62050": {"lat": 13.0475, "lon": 77.6205, "routes": [{"distance_km": 62.0, "freeflow_min": 52.9, "via": "NH 948A and NH 75", "geometry": [[13.195641, 77.222185], [13.1944, 77.2376], [13.2223, 77.2466], [13.1764, 77.2978], [13.14, 77.3502], [13.1034, 77.3816], [13.0698, 77.4463], [13.0399, 77.5186], [13.041, 77.5452], [13.0477, 77.578], [13.0439, 77.5999], [13.0474, 77.6205]], "peak_min": 97.0, "osrm_km": 56.0, "traffic_min": 97.0, "traffic_via": "NH 948A and NH 75", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → NH75 Outer Ring Road"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "12.95690,77.70110": {"lat": 12.9569, "lon": 77.7011, "routes": [{"distance_km": 77.4, "freeflow_min": 66.5, "via": "NH 75", "geometry": [[13.195641, 77.222185], [13.2097, 77.2395], [13.1825, 77.2876], [13.1339, 77.3565], [13.0817, 77.4203], [13.0397, 77.5189], [13.0155, 77.5544], [13.0146, 77.5855], [12.9935, 77.6086], [12.9816, 77.6293], [12.9604, 77.6662], [12.9569, 77.7011]], "peak_min": 140.0, "osrm_km": 68.52, "traffic_min": 140.0, "traffic_via": "NH 75", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → Goraguntepalya Flyover"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.03580,77.59700": {"lat": 13.0358, "lon": 77.597, "routes": [{"distance_km": 59.9, "freeflow_min": 50.8, "via": "NH 948A and NH 75", "geometry": [[13.195641, 77.222185], [13.1939, 77.2374], [13.2252, 77.243], [13.1789, 77.2933], [13.145, 77.3435], [13.1105, 77.3783], [13.0774, 77.432], [13.0437, 77.5111], [13.0376, 77.5417], [13.0465, 77.5653], [13.0425, 77.5792], [13.0358, 77.597]], "peak_min": 97.0, "osrm_km": 53.89, "traffic_min": 97.0, "traffic_via": "NH 948A and NH 75", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → NH75 Outer Ring Road"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "12.91770,77.62380": {"lat": 12.9177, "lon": 77.6238, "routes": [{"distance_km": 92.6, "freeflow_min": 60.5, "via": "NH 75 and NH 48", "geometry": [[13.195641, 77.222185], [13.2094, 77.2396], [13.1848, 77.2851], [13.1363, 77.3546], [13.0853, 77.4126], [13.0414, 77.5168], [13.018, 77.5538], [12.9846, 77.5602], [12.9805, 77.5786], [12.9667, 77.5891], [12.9461, 77.6025], [12.9177, 77.6238]], "peak_min": 122.0, "osrm_km": 63.48, "traffic_min": 122.0, "traffic_via": "NH 75 and NH 48", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → Goraguntepalya Flyover"}, {"distance_km": 67.79, "freeflow_min": 63.3, "via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → Outer Ring Road", "geometry": null, "peak_min": 72.23280343090961}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.22076,77.24800": {"lat": 13.22076, "lon": 77.248, "routes": [{"distance_km": 7.0, "freeflow_min": 8.0, "via": "NH 48", "geometry": [[13.195641, 77.222185], [13.1934, 77.2279], [13.1932, 77.234], [13.1966, 77.2378], [13.2124, 77.2395], [13.2225, 77.2429], [13.2208, 77.248]], "peak_min": 13.0, "osrm_km": 7.29, "traffic_min": 13.0, "traffic_via": "NH 48", "osrm_via": "SH3 State Highway 3 → NH48 Pune Bangalore Highway"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.22780,77.24146": {"lat": 13.2278, "lon": 77.24146, "routes": [{"distance_km": 5.78, "freeflow_min": 6.6, "via": "SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1935, 77.2276], [13.1931, 77.2336], [13.1952, 77.2377], [13.2091, 77.2396], [13.2193, 77.2429], [13.2278, 77.2415]], "peak_min": 8.58}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.19123,77.23620": {"lat": 13.19123, "lon": 77.2362, "routes": [{"distance_km": 2.0, "freeflow_min": 2.9, "via": "SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1955, 77.226], [13.1936, 77.2274], [13.1931, 77.23], [13.1931, 77.2335], [13.1932, 77.2358], [13.1912, 77.2362]], "peak_min": 3.77}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.23284,77.24892": {"lat": 13.23284, "lon": 77.24892, "routes": [{"distance_km": 6.97, "freeflow_min": 8.6, "via": "SH3 State Highway 3 → NH648 Dabaspete - Hosur Highway", "geometry": [[13.195641, 77.222185], [13.1933, 77.2285], [13.1931, 77.2357], [13.2049, 77.2394], [13.2174, 77.242], [13.228, 77.2414], [13.2325, 77.2489]], "peak_min": 11.18}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.22743,77.24254": {"lat": 13.22743, "lon": 77.24254, "routes": [{"distance_km": 7.8, "freeflow_min": 7.4, "via": "SH 3", "geometry": [[13.195641, 77.222185], [13.1934, 77.2279], [13.1931, 77.2344], [13.1977, 77.2379], [13.2124, 77.2395], [13.2234, 77.2429], [13.2274, 77.2428]], "peak_min": 18.0, "osrm_km": 6.15, "traffic_min": 18.0, "traffic_via": "SH 3", "osrm_via": "SH3 State Highway 3 → NH648 Dabaspete - Hosur Highway"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.09797,77.39456": {"lat": 13.09797, "lon": 77.39456, "routes": [{"distance_km": 33.9, "freeflow_min": 24.4, "via": "NH 948A and NH 75", "geometry": [[13.195641, 77.222185], [13.193, 77.2328], [13.2067, 77.2395], [13.2251, 77.243], [13.188, 77.2819], [13.171, 77.3076], [13.1461, 77.3422], [13.1234, 77.3664], [13.1052, 77.3846], [13.098, 77.3945]], "peak_min": 46.0, "osrm_km": 27.45, "traffic_min": 46.0, "traffic_via": "NH 948A and NH 75", "osrm_via": "NH48 Pune Bangalore Highway → SH3 State Highway 3 → Nelamangala Main Road"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.34008,77.10062": {"lat": 13.34008, "lon": 77.10062, "routes": [{"distance_km": 29.4, "freeflow_min": 23.2, "via": "NH 48", "geometry": [[13.195641, 77.222185], [13.1931, 77.2336], [13.2094, 77.2396], [13.228, 77.2414], [13.2557, 77.2143], [13.2827, 77.1863], [13.3017, 77.1623], [13.3191, 77.1396], [13.3369, 77.1193], [13.3403, 77.1007]], "peak_min": 45.0, "osrm_km": 26.45, "traffic_min": 45.0, "traffic_via": "NH 48", "osrm_via": "NH48 → SH3 State Highway 3 → Bengaluru Honnavara Road"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.02602,77.02227": {"lat": 13.02602, "lon": 77.02227, "routes": [{"distance_km": 49.9, "freeflow_min": 38.2, "via": "Kunigal-Tumkur Rd", "geometry": [[13.195641, 77.222185], [13.1849, 77.2221], [13.1707, 77.207], [13.1538, 77.1915], [13.1355, 77.1781], [13.1142, 77.1666], [13.0821, 77.1661], [13.0414, 77.126], [13.027, 77.0558], [13.0259, 77.0217]], "peak_min": 71.0, "osrm_km": 34.54, "traffic_min": 71.0, "traffic_via": "Kunigal-Tumkur Rd", "osrm_via": "NH75 Bengaluru - Mangalore Highway → SH94 → Kunigal Road"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.21164,77.29675": {"lat": 13.21164, "lon": 77.29675, "routes": [{"distance_km": 13.43, "freeflow_min": 15.1, "via": "NH48 Pune Bangalore Highway → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1933, 77.2285], [13.1931, 77.2355], [13.204, 77.2393], [13.217, 77.2418], [13.2195, 77.25], [13.1982, 77.2742], [13.201, 77.2798], [13.2067, 77.2859], [13.2114, 77.2968]], "peak_min": 19.63}, {"distance_km": 14.5, "freeflow_min": 15.1, "via": "NH648 Dabaspete - Hosur Highway → SH3 State Highway 3", "geometry": null, "peak_min": 19.63}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.19588,77.25474": {"lat": 13.19588, "lon": 77.25474, "routes": [{"distance_km": 5.4, "freeflow_min": 7.9, "via": "NH 948A", "geometry": [[13.195641, 77.222185], [13.1938, 77.2272], [13.193, 77.2328], [13.1934, 77.2372], [13.2027, 77.2408], [13.1993, 77.248], [13.1961, 77.2547]], "peak_min": 11.0, "osrm_km": 5.33, "traffic_min": 11.0, "traffic_via": "NH 948A", "osrm_via": "SH3 State Highway 3"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.22499,77.26525": {"lat": 13.22499, "lon": 77.26525, "routes": [{"distance_km": 8.72, "freeflow_min": 12.3, "via": "SH3 State Highway 3 → NH48 Pune Bangalore Highway", "geometry": [[13.195641, 77.222185], [13.1933, 77.2285], [13.1931, 77.2357], [13.2056, 77.2394], [13.2176, 77.2421], [13.2187, 77.251], [13.2253, 77.2653]], "peak_min": 15.990000000000002}, {"distance_km": 10.86, "freeflow_min": 12.9, "via": "SH3 State Highway 3 → NH648 Dabaspete - Hosur Highway", "geometry": null, "peak_min": 16.77}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.17729,77.25411": {"lat": 13.17729, "lon": 77.25411, "routes": [{"distance_km": 6.37, "freeflow_min": 8.9, "via": "SH3 State Highway 3 → SH3", "geometry": [[13.195641, 77.222185], [13.1934, 77.2279], [13.1931, 77.2344], [13.1873, 77.2355], [13.1769, 77.2351], [13.1744, 77.248], [13.1772, 77.2544]], "peak_min": 11.57}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.27461,77.35689": {"lat": 13.27461, "lon": 77.35689, "routes": [{"distance_km": 19.7, "freeflow_min": 17.6, "via": "NH648 (STRR)", "geometry": [[13.195641, 77.222185], [13.1933, 77.2281], [13.1931, 77.235], [13.2009, 77.2386], [13.2155, 77.241], [13.2259, 77.2427], [13.2301, 77.2502], [13.2397, 77.2907], [13.2505, 77.3097], [13.2746, 77.3568]], "peak_min": 27.0, "osrm_km": 19.73, "traffic_min": 27.0, "traffic_via": "NH648 (STRR)", "osrm_via": "NH648 Dabaspete - Hosur Highway → SH3 State Highway 3"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.28066,77.18878": {"lat": 13.28066, "lon": 77.18878, "routes": [{"distance_km": 14.26, "freeflow_min": 13.1, "via": "NH48 → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1934, 77.2279], [13.1931, 77.2345], [13.1992, 77.2381], [13.2137, 77.2401], [13.2247, 77.243], [13.2386, 77.2367], [13.2512, 77.2202], [13.2693, 77.1995], [13.2805, 77.1887]], "peak_min": 17.03}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.24081,77.32630": {"lat": 13.24081, "lon": 77.3263, "routes": [{"distance_km": 16.5, "freeflow_min": 17.3, "via": "NH648 Dabaspete - Hosur Highway → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1933, 77.2285], [13.1931, 77.2357], [13.2049, 77.2394], [13.2174, 77.242], [13.2281, 77.2417], [13.2337, 77.2633], [13.2418, 77.2985], [13.2453, 77.3124], [13.2467, 77.3282]], "peak_min": 22.248470838184627}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.21701,77.25067": {"lat": 13.21701, "lon": 77.25067, "routes": [{"distance_km": 6.46, "freeflow_min": 8.3, "via": "SH3 State Highway 3 → NH48 Pune Bangalore Highway", "geometry": [[13.195641, 77.222185], [13.1938, 77.2272], [13.193, 77.2331], [13.1939, 77.2374], [13.2035, 77.2451], [13.2067, 77.2541], [13.2179, 77.2516]], "peak_min": 10.790000000000001}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.23447,77.24130": {"lat": 13.23447, "lon": 77.2413, "routes": [{"distance_km": 6.59, "freeflow_min": 7.4, "via": "SH3 State Highway 3 → NH648 Dabaspete - Hosur Highway", "geometry": [[13.195641, 77.222185], [13.1933, 77.2281], [13.1931, 77.2345], [13.1993, 77.2381], [13.2141, 77.2403], [13.2251, 77.243], [13.2343, 77.2407]], "peak_min": 9.620000000000001}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.16314,77.32170": {"lat": 13.16314, "lon": 77.3217, "routes": [{"distance_km": 14.9, "freeflow_min": 14.4, "via": "NH 948A", "geometry": [[13.195641, 77.222185], [13.1934, 77.2279], [13.1931, 77.2344], [13.1977, 77.2379], [13.2132, 77.2399], [13.2234, 77.2429], [13.21, 77.2598], [13.1872, 77.2827], [13.1764, 77.2978], [13.1618, 77.3207]], "peak_min": 25.0, "osrm_km": 16.57, "traffic_min": 25.0, "traffic_via": "NH 948A", "osrm_via": "NH48 Pune Bangalore Highway → SH3 State Highway 3"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.33978,77.11319": {"lat": 13.33978, "lon": 77.11319, "routes": [{"distance_km": 25.1, "freeflow_min": 21.8, "via": "NH 48", "geometry": [[13.195641, 77.222185], [13.193, 77.2333], [13.2075, 77.2395], [13.2259, 77.2427], [13.2504, 77.2211], [13.276, 77.1932], [13.2956, 77.1723], [13.3144, 77.1462], [13.3309, 77.1282], [13.3398, 77.1131]], "peak_min": 39.0, "osrm_km": 24.97, "traffic_min": 39.0, "traffic_via": "NH 48", "osrm_via": "NH48 → SH3 State Highway 3 → Bengaluru Honnavara Road"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.21588,77.30052": {"lat": 13.21588, "lon": 77.30052, "routes": [{"distance_km": 13.65, "freeflow_min": 14.0, "via": "NH648 Dabaspete - Hosur Highway → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1934, 77.2276], [13.1932, 77.2339], [13.1962, 77.2378], [13.2114, 77.2393], [13.2221, 77.2429], [13.2287, 77.2441], [13.2348, 77.2673], [13.2204, 77.2881], [13.2159, 77.3005]], "peak_min": 18.2}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.22234,77.28913": {"lat": 13.22234, "lon": 77.28913, "routes": [{"distance_km": 12.65, "freeflow_min": 13.3, "via": "NH648 Dabaspete - Hosur Highway → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1936, 77.2274], [13.1931, 77.2335], [13.1948, 77.2376], [13.2084, 77.2397], [13.2176, 77.2421], [13.2266, 77.2421], [13.23, 77.2499], [13.2328, 77.2749], [13.2224, 77.2894]], "peak_min": 17.290000000000003}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.20516,77.17960": {"lat": 13.20516, "lon": 77.1796, "routes": [{"distance_km": 5.4, "freeflow_min": 8.2, "via": "", "geometry": [[13.195641, 77.222185], [13.1967, 77.2124], [13.1994, 77.2067], [13.2026, 77.2052], [13.1992, 77.1964], [13.2027, 77.1885], [13.2051, 77.1796]], "peak_min": 10.66}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.32822,77.12569": {"lat": 13.32822, "lon": 77.12569, "routes": [{"distance_km": 23.62, "freeflow_min": 20.8, "via": "NH48 → SH3 State Highway 3 → SIT Back Gate", "geometry": [[13.195641, 77.222185], [13.193, 77.2325], [13.2049, 77.2394], [13.2225, 77.2429], [13.2475, 77.2249], [13.2697, 77.1986], [13.2875, 77.1817], [13.3065, 77.1551], [13.3226, 77.1365], [13.3282, 77.1256]], "peak_min": 25.77267725190879}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.11610,77.38037": {"lat": 13.1161, "lon": 77.38037, "routes": [{"distance_km": 36.1, "freeflow_min": 23.0, "via": "NH 948A and NH 75", "geometry": [[13.195641, 77.222185], [13.1932, 77.2313], [13.1992, 77.2381], [13.2191, 77.2428], [13.2056, 77.2642], [13.1817, 77.2888], [13.16, 77.3232], [13.1403, 77.3497], [13.1213, 77.3684], [13.1161, 77.3804]], "peak_min": 49.0, "osrm_km": 25.99, "traffic_min": 49.0, "traffic_via": "NH 948A and NH 75", "osrm_via": "NH48 Pune Bangalore Highway → SH3 State Highway 3 → NH48 Delhi - Chennai Highway"}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.12495,77.38141": {"lat": 13.12495, "lon": 77.38141, "routes": [{"distance_km": 27.84, "freeflow_min": 26.8, "via": "NH48 Pune Bangalore Highway → SH3 State Highway 3 → NH48 Delhi - Chennai Highway", "geometry": [[13.195641, 77.222185], [13.193, 77.2331], [13.2071, 77.2395], [13.2252, 77.243], [13.1877, 77.2822], [13.1704, 77.3085], [13.1445, 77.344], [13.1222, 77.3676], [13.1152, 77.3846], [13.1228, 77.3821]], "peak_min": 32.70156320612277}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.16066,77.41150": {"lat": 13.16066, "lon": 77.4115, "routes": [{"distance_km": 33.41, "freeflow_min": 30.3, "via": "NH48 Pune Bangalore Highway → SH74 → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1931, 77.2347], [13.2141, 77.2403], [13.1993, 77.2705], [13.1746, 77.3014], [13.145, 77.3435], [13.1171, 77.3723], [13.11, 77.3881], [13.1316, 77.4024], [13.1607, 77.4115]], "peak_min": 36.390757026949025}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.06447,77.35333": {"lat": 13.06447, "lon": 77.35333, "routes": [{"distance_km": 32.09, "freeflow_min": 28.5, "via": "NH48 Pune Bangalore Highway → NH75 Bangalore - Mangalore Highway → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1931, 77.2336], [13.2091, 77.2396], [13.219, 77.2507], [13.1848, 77.2851], [13.1578, 77.3263], [13.1369, 77.3541], [13.1107, 77.3783], [13.0851, 77.3742], [13.0646, 77.3538]], "peak_min": 34.345570271949555}, {"distance_km": 29.45, "freeflow_min": 29.2, "via": "SH3 → NH75 Bangalore Mangalore Highway → SH3 State Highway 3", "geometry": null, "peak_min": 35.45182893443725}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.03332,77.37751": {"lat": 13.03332, "lon": 77.37751, "routes": [{"distance_km": 37.05, "freeflow_min": 38.0, "via": "NH48 Pune Bangalore Highway → SH265 Nelamangala Road → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1942, 77.2375], [13.2258, 77.2432], [13.1776, 77.2952], [13.1436, 77.3453], [13.109, 77.3791], [13.088, 77.3939], [13.0758, 77.393], [13.0362, 77.39], [13.0337, 77.3775]], "peak_min": 45.253646297923865}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.04115,77.39155": {"lat": 13.04115, "lon": 77.39155, "routes": [{"distance_km": 33.8, "freeflow_min": 30.3, "via": "NH48 Pune Bangalore Highway → SH265 Nelamangala Road → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1932, 77.236], [13.2191, 77.2428], [13.1879, 77.282], [13.16, 77.3232], [13.1328, 77.3574], [13.1026, 77.3821], [13.0869, 77.393], [13.0762, 77.3929], [13.0412, 77.3915]], "peak_min": 36.35551609261581}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.07360,77.37946": {"lat": 13.0736, "lon": 77.37946, "routes": [{"distance_km": 30.53, "freeflow_min": 27.9, "via": "NH48 Pune Bangalore Highway → SH3 State Highway 3 → NH75 Bangalore - Mangalore Highway", "geometry": [[13.195641, 77.222185], [13.193, 77.2333], [13.208, 77.2396], [13.2223, 77.2466], [13.1857, 77.2842], [13.1652, 77.3159], [13.1398, 77.3505], [13.1161, 77.3734], [13.0972, 77.3846], [13.0735, 77.3794]], "peak_min": 33.7668864848296}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.03774,77.34020": {"lat": 13.03774, "lon": 77.3402, "routes": [{"distance_km": 29.75, "freeflow_min": 32.0, "via": "SH3 → NH75 Bangalore Mangalore Highway → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.193, 77.2331], [13.183, 77.2344], [13.1632, 77.2413], [13.138, 77.2456], [13.1073, 77.2589], [13.0679, 77.2687], [13.0661, 77.31], [13.0622, 77.345], [13.0393, 77.3406]], "peak_min": 38.81668738396857}, {"distance_km": 36.24, "freeflow_min": 35.0, "via": "NH48 Pune Bangalore Highway → NH75 Bangalore - Mangalore Highway → SH3 State Highway 3", "geometry": null, "peak_min": 41.7552407910966}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.08739,77.41245": {"lat": 13.08739, "lon": 77.41245, "routes": [{"distance_km": 31.63, "freeflow_min": 27.2, "via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.193, 77.2331], [13.2071, 77.2395], [13.2252, 77.243], [13.1877, 77.2822], [13.1704, 77.3085], [13.1445, 77.344], [13.1222, 77.3676], [13.0959, 77.3879], [13.0874, 77.4125]], "peak_min": 32.81935141615885}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.15450,77.02244": {"lat": 13.1545, "lon": 77.02244, "routes": [{"distance_km": 28.13, "freeflow_min": 35.2, "via": "SH33 → SH94", "geometry": [[13.195641, 77.222185], [13.2003, 77.2059], [13.2008, 77.1917], [13.207, 77.1732], [13.2129, 77.1479], [13.2097, 77.1248], [13.217, 77.0939], [13.2192, 77.0579], [13.1845, 77.0423], [13.155, 77.0227]], "peak_min": 42.91124819585015}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.17780,77.32284": {"lat": 13.1778, "lon": 77.32284, "routes": [{"distance_km": 18.14, "freeflow_min": 19.7, "via": "NH48 Pune Bangalore Highway → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1932, 77.2307], [13.1954, 77.2377], [13.2155, 77.241], [13.218, 77.2517], [13.1866, 77.2833], [13.1722, 77.3057], [13.1784, 77.3089], [13.1808, 77.3176], [13.1778, 77.3228]], "peak_min": 25.074207974773497}, {"distance_km": 19.25, "freeflow_min": 20.0, "via": "NH648 Dabaspete - Hosur Highway → SH3 State Highway 3", "geometry": null, "peak_min": 25.2964089770285}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.14130,77.34230": {"lat": 13.1413, "lon": 77.3423, "routes": [{"distance_km": 21.03, "freeflow_min": 18.7, "via": "NH48 Pune Bangalore Highway → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1931, 77.2292], [13.1933, 77.2371], [13.2104, 77.2394], [13.2237, 77.243], [13.1979, 77.2719], [13.182, 77.2883], [13.1666, 77.3139], [13.1491, 77.3401], [13.1442, 77.3427]], "peak_min": 23.43793233943532}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.11490,77.38249": {"lat": 13.1149, "lon": 77.38249, "routes": [{"distance_km": 25.94, "freeflow_min": 22.8, "via": "NH48 Pune Bangalore Highway → SH3 State Highway 3 → NH48 Delhi - Chennai Highway", "geometry": [[13.195641, 77.222185], [13.1932, 77.2313], [13.1993, 77.2381], [13.2193, 77.2429], [13.2045, 77.2653], [13.1798, 77.2918], [13.1578, 77.3263], [13.1397, 77.3506], [13.1193, 77.3703], [13.1146, 77.3825]], "peak_min": 28.001357986490046}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.29391,77.17370": {"lat": 13.29391, "lon": 77.1737, "routes": [{"distance_km": 16.5, "freeflow_min": 15.0, "via": "NH48 → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1931, 77.2288], [13.1931, 77.2365], [13.2077, 77.2396], [13.22, 77.243], [13.2354, 77.2392], [13.2504, 77.2211], [13.2694, 77.1992], [13.2832, 77.1857], [13.2941, 77.1734]], "peak_min": 19.290581651605166}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.24470,77.27295": {"lat": 13.2447, "lon": 77.27295, "routes": [{"distance_km": 10.43, "freeflow_min": 10.4, "via": "NH648 Dabaspete - Hosur Highway → SH3 State Highway 3", "geometry": [[13.195641, 77.222185], [13.1941, 77.2271], [13.193, 77.2322], [13.1932, 77.2369], [13.204, 77.2393], [13.2137, 77.2401], [13.2223, 77.2429], [13.2284, 77.2429], [13.2318, 77.2564], [13.2446, 77.273]], "peak_min": 13.520000000000001}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.06980,77.25867": {"lat": 13.0698, "lon": 77.25867, "routes": [{"distance_km": 20.03, "freeflow_min": 20.9, "via": "SH3 → SH3 State Highway 3 → NH75 Bengaluru - Mangalore Highway", "geometry": [[13.195641, 77.222185], [13.1931, 77.2295], [13.1924, 77.2366], [13.1802, 77.2335], [13.1632, 77.2413], [13.1446, 77.246], [13.1184, 77.255], [13.0963, 77.2627], [13.0687, 77.2689], [13.0696, 77.258]], "peak_min": 26.325911373092726}], "provider": "OSRM road network (computed 7 Dec 2026)"}, "13.05743,77.47285": {"lat": 13.05743, "lon": 77.47285, "routes": [{"distance_km": 43.2, "freeflow_min": 32.6, "via": "NH 948A and NH 75", "geometry": [[13.195641, 77.222185], [13.1932, 77.2338], [13.2104, 77.2394], [13.2159, 77.254], [13.1815, 77.2891], [13.1526, 77.3345], [13.1319, 77.3583], [13.1031, 77.3817], [13.079, 77.4271], [13.0573, 77.4728]], "peak_min": 53.0, "osrm_km": 37.26, "traffic_min": 53.0, "traffic_via": "NH 948A and NH 75", "osrm_via": "NH48 Pune Bangalore Highway → NH48 Bangalore - Nelamangala Expressway → SH3 State Highway 3"}], "provider": "OSRM road network (computed 7 Dec 2026)"}}}/*END_DATA*/;
+/* ======================================= */
+
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+const OSRM = "https://router.project-osrm.org";
+const CATS = {
+  schools:      {label:"Schools", color:"#2563eb"},
+  colleges:     {label:"Colleges & Universities", color:"#7c3aed"},
+  hospitals:    {label:"Hospitals", color:"#dc2626"},
+  clinics:      {label:"Clinics & Pharmacies", color:"#f97316"},
+  malls:        {label:"Malls & Shopping", color:"#db2777"},
+  entertainment:{label:"Entertainment (Cinema, Theatre)", color:"#9333ea"},
+  parks:        {label:"Parks & Recreation", color:"#16a34a"},
+  daily:        {label:"Daily Needs (Supermarket, Bank)", color:"#0891b2"},
+  transit:      {label:"Transit (Metro, Rail, Bus)", color:"#334155"},
+  safety:       {label:"Safety (Police, Fire)", color:"#64748b"}
+};
+// Comparable land supply (researched, not graded). Colour by project type.
+const LANDT = {farm:{label:"Managed farmland / farm plots", color:"#15803d"}, plot:{label:"Plotted development", color:"#b45309"}, apt:{label:"Apartments / township", color:"#4338ca"}};
+const landType = p => /farm|agri|estate|orchard|plantation/i.test(p.type||"") ? "farm" : (/apartment|flat|high-rise|tower/i.test(p.type||"") ? "apt" : "plot");
+// Industry & employment (researched + OSM, not graded)
+const INDT = {estate:{label:"Industrial estates / parks", color:"#7c2d12"}, unit:{label:"Factories & logistics", color:"#57534e"}, proposed:{label:"Proposed / planned industry", color:"#c2410c"}};
+const indType = p => /^(proposed|planned|upcoming)/i.test(p.status||"")||/planned|proposed/i.test(p.kind||"") ? "proposed" : (!/^factory/i.test(p.kind||"") && /area|estate|park|node/i.test(p.kind||"") ? "estate" : "unit");
+// Benchmarks (km) for grading: [excellent, good, fair]; beyond fair = weak
+const BENCH = {
+  schools:[1,2,4], colleges:[2,5,10], hospitals:[2,4,8], clinics:[1,2,4], malls:[3,6,12],
+  entertainment:[3,6,12], parks:[1,2,4], daily:[1,2,4], transit:[1,2.5,5], safety:[2,4,8]
+};
+
+let map, layers = {}, layerCtl, DATA = null;
+
+function $(id){ return document.getElementById(id); }
+function log(msg){ $("status").textContent = msg; }
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function hav(a,b,c,d){ const R=6371, r=Math.PI/180; const x=Math.sin((c-a)*r/2)**2 + Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
+function fmtMin(m){ if(m==null||isNaN(m)) return "–"; m=Math.round(m); return m<60? m+" min" : Math.floor(m/60)+" h "+(m%60)+" min"; }
+function fmtKm(k){ return k==null? "–" : (k<1? (k*1000).toFixed(0)+" m" : k.toFixed(1)+" km"); }
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+function store(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v);}catch(e){ return null; } }
+
+function parseCoords(s){
+  s = (s||"").trim();
+  let m = s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || s.match(/[?&](?:q|query|ll)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/) || s.match(/(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)/);
+  if(!m) return null;
+  const lat=+m[1], lon=+m[2];
+  if(Math.abs(lat)>90||Math.abs(lon)>180) return null;
+  return {lat,lon};
+}
+
+/* ---------- geometry ---------- */
+function distToPolyline(lat0,lon0,pts){ // km, returns [dist, nearestPoint]
+  const kx=111.320*Math.cos(lat0*Math.PI/180), ky=110.574;
+  let best=Infinity, bp=null;
+  for(let i=0;i<pts.length-1;i++){
+    const ax=(pts[i][1]-lon0)*kx, ay=(pts[i][0]-lat0)*ky, bx=(pts[i+1][1]-lon0)*kx, by=(pts[i+1][0]-lat0)*ky;
+    const dx=bx-ax, dy=by-ay, L=dx*dx+dy*dy;
+    let t = L? -(ax*dx+ay*dy)/L : 0; t=Math.max(0,Math.min(1,t));
+    const px=ax+t*dx, py=ay+t*dy, d=Math.hypot(px,py);
+    if(d<best){ best=d; bp=[lat0+py/ky, lon0+px/kx]; }
+  }
+  if(pts.length===1){ best=hav(lat0,lon0,pts[0][0],pts[0][1]); bp=pts[0]; }
+  return [best,bp];
+}
+
+/* ---------- data fetch (live, in browser) ---------- */
+async function overpass(q){
+  let lastErr;
+  for(const url of OVERPASS){
+    try{
+      const r = await fetch(url,{method:"POST", body:"data="+encodeURIComponent(q), headers:{"Content-Type":"application/x-www-form-urlencoded"}});
+      if(r.ok) return await r.json();
+      lastErr = new Error("Overpass HTTP "+r.status);
+    }catch(e){ lastErr=e; }
+  }
+  throw lastErr;
+}
+
+function classify(t){
+  const a=t.amenity, s=t.shop, l=t.leisure;
+  if(a==="school") return "schools";
+  if(a==="college"||a==="university") return "colleges";
+  if(a==="hospital") return "hospitals";
+  if(a==="clinic"||a==="doctors"||a==="pharmacy") return "clinics";
+  if(s==="mall"||s==="department_store") return "malls";
+  if(a==="cinema"||a==="theatre"||a==="arts_centre"||t.tourism==="theme_park"||l==="water_park") return "entertainment";
+  if(l==="park"||l==="sports_centre"||l==="stadium"||l==="golf_course") return "parks";
+  if(s==="supermarket"||a==="bank") return "daily";
+  if(t.railway==="station"||a==="bus_station") return "transit";
+  if(a==="police"||a==="fire_station") return "safety";
+  return null;
+}
+
+function buildQuery(lat,lon,R){
+  const A=`(around:${R},${lat},${lon})`, roadR=Math.min(R,5000);
+  return `[out:json][timeout:120];
+(
+ nwr["amenity"~"^(school|college|university|hospital|clinic|doctors|pharmacy|cinema|theatre|arts_centre|bank|bus_station|police|fire_station)$"]${A};
+ nwr["shop"~"^(mall|department_store|supermarket)$"]${A};
+ nwr["leisure"~"^(park|sports_centre|stadium|golf_course|water_park)$"]${A};
+ nwr["tourism"="theme_park"]${A};
+ nwr["railway"="station"](around:${Math.max(R,15000)},${lat},${lon});
+);
+out center tags;
+(
+ way["highway"~"^(motorway|trunk|primary|secondary)$"](around:${roadR},${lat},${lon});
+ way["highway"~"^(motorway|trunk)$"](around:15000,${lat},${lon});
+);
+out geom tags;
+node["place"~"^(city|town)$"](around:60000,${lat},${lon});
+out tags;`;
+}
+
+function isMetro(t){ return t.station==="subway" || t.subway==="yes" || /metro/i.test((t.name||"")+" "+(t.network||"")+" "+(t.operator||"")); }
+
+async function osrmRoute(a,b,base){
+  const u=`${base||OSRM}/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?alternatives=true&overview=full&geometries=geojson&steps=true`;
+  const r=await fetch(u); if(!r.ok) throw new Error("OSRM "+r.status);
+  const j=await r.json(); if(j.code!=="Ok") throw new Error("OSRM "+j.code);
+  return j.routes.map(rt=>{
+    const byName={};
+    rt.legs.forEach(l=>l.steps.forEach(s=>{ const n=(s.ref? s.ref+" ":"")+(s.name||""); if(n.trim()) byName[n.trim()]=(byName[n.trim()]||0)+s.distance; }));
+    const via=Object.entries(byName).sort((x,y)=>y[1]-x[1]).slice(0,3).map(x=>x[0]).join(" → ");
+    return {distance_km:rt.distance/1000, freeflow_min:rt.duration/60, via, geometry:rt.geometry.coordinates.map(c=>[c[1],c[0]])};
+  });
+}
+
+// Valhalla (FOSSGIS public instance): polyline6 decoder + route
+function decodePoly6(str){ let i=0,lat=0,lon=0; const out=[]; while(i<str.length){ for(const k of [0,1]){ let r=0,sh=0,b; do{ b=str.charCodeAt(i++)-63; r|=(b&31)<<sh; sh+=5; }while(b>=32); const d=(r&1)?~(r>>1):(r>>1); if(k===0) lat+=d; else lon+=d; } out.push([lat/1e6,lon/1e6]); } return out; }
+async function valhallaRoute(a,b){
+  const q={locations:[{lat:a.lat,lon:a.lon},{lat:b.lat,lon:b.lon}],costing:"auto",alternates:2,directions_options:{units:"kilometers"}};
+  const r=await fetch("https://valhalla1.openstreetmap.de/route?json="+encodeURIComponent(JSON.stringify(q))); if(!r.ok) throw new Error("Valhalla "+r.status);
+  const j=await r.json(); const trips=[j.trip,...(j.alternates||[]).map(x=>x.trip)].filter(Boolean);
+  return trips.map(t=>{ const byName={}; t.legs.forEach(l=>(l.maneuvers||[]).forEach(m=>{ const n=(m.street_names||[]).join(" / "); if(n) byName[n]=(byName[n]||0)+(m.length||0); }));
+    return {distance_km:t.summary.length, freeflow_min:t.summary.time/60, via:Object.entries(byName).sort((x,y)=>y[1]-x[1]).slice(0,3).map(x=>x[0]).join(" → "), geometry:t.legs.flatMap(l=>decodePoly6(l.shape))}; });
+}
+// Try public routing engines in turn; return {routes, provider}
+const ROUTERS=[["OSRM", (a,b)=>osrmRoute(a,b,OSRM)], ["OSRM (FOSSGIS)", (a,b)=>osrmRoute(a,b,"https://routing.openstreetmap.de/routed-car")], ["Valhalla (FOSSGIS)", valhallaRoute]];
+async function driveRoute(a,b){
+  const errs=[];
+  for(const [name,fn] of ROUTERS){ try{ const rs=await Promise.race([fn(a,b), sleep(12000).then(()=>{ throw new Error("timeout"); })]); if(rs&&rs.length) return {routes:rs, provider:name}; }catch(e){ errs.push(name+": "+(e.message||e)); } }
+  throw new Error(errs.join("; "));
+}
+function gmapsDir(a,b){ return `https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}&travelmode=driving`; }
+
+async function tomtomRoute(a,b,key,departAt){
+  const u=`https://api.tomtom.com/routing/1/calculateRoute/${a.lat},${a.lon}:${b.lat},${b.lon}/json?key=${encodeURIComponent(key)}&traffic=true&travelMode=car&routeType=fastest&maxAlternatives=2&computeTravelTimeFor=all&departAt=${encodeURIComponent(departAt)}`;
+  const r=await fetch(u); if(!r.ok) throw new Error("TomTom "+r.status);
+  const j=await r.json();
+  return j.routes.map(rt=>({
+    distance_km:rt.summary.lengthInMeters/1000,
+    traffic_min:rt.summary.travelTimeInSeconds/60,
+    freeflow_min:(rt.summary.noTrafficTravelTimeInSeconds??rt.summary.travelTimeInSeconds)/60,
+    delay_min:(rt.summary.trafficDelayInSeconds||0)/60,
+    geometry:rt.legs.flatMap(l=>l.points.map(p=>[p.latitude,p.longitude]))
+  }));
+}
+
+function nextWeekdayPeak(){ // next Mon–Fri 09:00 IST, ISO with offset
+  const now=new Date(); const ist=new Date(now.getTime()+ (330+now.getTimezoneOffset())*60000);
+  const d=new Date(ist); d.setHours(9,0,0,0); if(d<=ist) d.setDate(d.getDate()+1);
+  while(d.getDay()===0||d.getDay()===6) d.setDate(d.getDate()+1);
+  const p=n=>String(n).padStart(2,"0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T09:00:00+05:30`;
+}
+
+// Heuristic peak-hour multiplier when no live traffic key (labelled as estimate)
+function peakFactor(lat,lon){
+  const c=HUBCFG.city_centre; const d=hav(lat,lon,c.lat,c.lon);
+  if(d<15) return 2.0; if(d<30) return 1.6; if(d<60) return 1.3; return 1.15;
+}
+
+// long trips are mostly highway, so taper the congestion multiplier beyond 15 km
+function effPF(pf,km){ return km<=15? pf : 1+(pf-1)*Math.sqrt(15/km); }
+
+async function osrmTable(src,dests){
+  if(!dests.length) return [];
+  const coords=[src,...dests].map(p=>`${p.lon},${p.lat}`).join(";");
+  const r=await fetch(`${OSRM}/table/v1/driving/${coords}?sources=0&annotations=duration,distance`);
+  if(!r.ok) throw new Error("OSRM table "+r.status);
+  const j=await r.json();
+  return dests.map((_,i)=>({min: j.durations?.[0]?.[i+1]!=null? j.durations[0][i+1]/60 : null, km: j.distances?.[0]?.[i+1]!=null? j.distances[0][i+1]/1000 : null}));
+}
+
+async function fetchLive(lat,lon,radiusKm,ttKey){
+  const R=radiusKm*1000, D={meta:{lat,lon,radius_km:radiusKm,generated_at:new Date().toISOString(),source:"live (OpenStreetMap / OSRM"+(ttKey?" / TomTom traffic":"")+")",traffic_source: ttKey? "tomtom":"heuristic"}, roads:[], hubs:[], pois:{}, nearest:{}};
+  log("1/4  Looking up address…");
+  try{ const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&zoom=16&addressdetails=1`); const j=await r.json(); D.meta.address=j.display_name; D.meta.locality=j.address&&(j.address.suburb||j.address.village||j.address.town||j.address.city_district||j.address.city); }catch(e){ D.meta.address="(address lookup failed)"; }
+
+  log("2/4  Querying OpenStreetMap for roads, schools, hospitals, malls… (can take 20–60 s)");
+  const op=await overpass(buildQuery(lat,lon,R));
+  Object.keys(CATS).forEach(k=>D.pois[k]=[]);
+  const roadGroups={}, places=[], seen=new Set();
+  for(const e of op.elements){
+    const t=e.tags||{};
+    if(e.type==="way" && t.highway && e.geometry){
+      const key=t.ref||t.name; if(!key) continue;
+      const g=roadGroups[key] ||= {name:t.name||"", ref:t.ref||"", class:t.highway, distance_km:Infinity, access:null, geometry:[]};
+      if(!g.name && t.name) g.name=t.name;
+      const rank=["motorway","trunk","primary","secondary"]; if(rank.indexOf(t.highway)<rank.indexOf(g.class)) g.class=t.highway;
+      const pts=e.geometry.map(p=>[p.lat,p.lon]); g.geometry.push(pts);
+      const [d,bp]=distToPolyline(lat,lon,pts); if(d<g.distance_km){ g.distance_km=d; g.access=bp; }
+      continue;
+    }
+    if(e.type==="node" && t.place && !t.amenity){ places.push({name:t.name, type:t.place, lat:e.lat, lon:e.lon, population:t.population, distance_km:hav(lat,lon,e.lat,e.lon)}); continue; }
+    const cat=classify(t); if(!cat) continue;
+    const plat=e.lat??e.center?.lat, plon=e.lon??e.center?.lon; if(plat==null) continue;
+    const name=t.name||t["name:en"];
+    // OSM often maps one place twice (POI node + building outline): dedupe by name, and unnamed by ~60 m grid
+    const id=cat+"|"+(name? name.toLowerCase() : "u"+Math.round(plat*1800)+","+Math.round(plon*1800));
+    if(seen.has(id)) continue; seen.add(id);
+    const dist=hav(lat,lon,plat,plon);
+    if(cat==="transit" && dist>radiusKm && !(t.railway==="station")) continue;
+    D.pois[cat].push({name:name||"(unnamed)", lat:plat, lon:plon, distance_km:dist, kind:t.amenity||t.shop||t.leisure||t.railway||t.tourism, metro:cat==="transit"&&isMetro(t), tags:{operator:t.operator, website:t.website, isced:t["isced:level"], beds:t.beds, emergency:t.emergency}});
+  }
+  for(const k in D.pois) D.pois[k].sort((a,b)=>a.distance_km-b.distance_km);
+  D.roads=Object.values(roadGroups).sort((a,b)=>a.distance_km-b.distance_km);
+  places.sort((a,b)=>a.distance_km-b.distance_km);
+
+  // nearest key references
+  const named=k=>D.pois[k].filter(p=>p.name!=="(unnamed)");
+  D.nearest.metro=named("transit").find(p=>p.metro)||null;
+  D.nearest.rail=named("transit").find(p=>p.kind==="station"&&!p.metro)||null;
+  D.nearest.highway=D.roads.find(r=>["motorway","trunk"].includes(r.class)||/^(NH|SH)/i.test(r.ref))||null;
+  D.nearest.towns=places.slice(0,3);
+
+  // hubs
+  const hubs=[];
+  const add=(h)=>{ if(!h||hubs.find(x=>x.name===h.name)) return; h.distance_km=hav(lat,lon,h.lat,h.lon); if(h.distance_km>0.3) hubs.push(h); };
+  if(D.nearest.highway?.access) add({name:"Nearest highway access – "+(D.nearest.highway.ref||D.nearest.highway.name), lat:D.nearest.highway.access[0], lon:D.nearest.highway.access[1], type:"highway"});
+  if(D.nearest.metro) add({name:"Nearest metro – "+D.nearest.metro.name, lat:D.nearest.metro.lat, lon:D.nearest.metro.lon, type:"metro"});
+  if(D.nearest.rail) add({name:"Nearest railway stn – "+D.nearest.rail.name, lat:D.nearest.rail.lat, lon:D.nearest.rail.lon, type:"rail"});
+  places.slice(0,2).forEach(p=>add({name:p.name+" ("+p.type+" centre)", lat:p.lat, lon:p.lon, type:"town"}));
+  HUBCFG.hubs.forEach(h=>{ if(hav(lat,lon,h.lat,h.lon)<=(h.max_km||200)) add({...h}); });
+
+  const pf=peakFactor(lat,lon), peakAt=nextWeekdayPeak();
+  for(let i=0;i<hubs.length;i++){
+    const h=hubs[i]; log(`3/4  Routing ${i+1}/${hubs.length}: ${h.name}…`);
+    try{
+      const routes=await osrmRoute({lat,lon},h);
+      if(ttKey){
+        try{
+          const now=await tomtomRoute({lat,lon},h,ttKey,"now"); await sleep(150);
+          const pk=await tomtomRoute({lat,lon},h,ttKey,peakAt);
+          now.forEach((r,j)=>{ r.peak_min=pk[0]?.traffic_min; r.via=routes[j]?.via||routes[0]?.via||""; });
+          h.routes=now; h.traffic="live";
+        }catch(e){ console.warn(e); h.routes=routes; h.traffic="heuristic"; }
+      } else { h.routes=routes; h.traffic="heuristic"; }
+      if(h.traffic==="heuristic") h.routes.forEach(r=>{ r.peak_min=r.freeflow_min*effPF(pf,r.distance_km); });
+      h.best=h.routes.reduce((bi,r,j,a)=> ((r.traffic_min??r.freeflow_min) < (a[bi].traffic_min??a[bi].freeflow_min) ? j:bi),0);
+    }catch(e){ console.warn(e); h.routes=[]; h.error=String(e.message||e); }
+    D.hubs.push(h); await sleep(250);
+  }
+  D.meta.peak_factor=pf;
+
+  log("4/4  Computing drive times to nearest amenities…");
+  const pick=[]; for(const k in D.pois) named(k).slice(0,5).forEach(p=>pick.push(p));
+  try{ const t=await osrmTable({lat,lon},pick); pick.forEach((p,i)=>{ p.drive_min=t[i].min; p.road_km=t[i].km; }); }catch(e){ console.warn(e); }
+  return D;
+}
+
+/* ---------- rendering ---------- */
+function initMap(){
+  map=L.map("map",{zoomControl:true});
+  const osm=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors"});
+  const light=L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{maxZoom:19,attribution:"© OpenStreetMap © CARTO"});
+  const sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagery © Esri"});
+  osm.addTo(map); map.setView([12.9716,77.5946],11);
+  layerCtl=L.control.layers({"Street":osm,"Light":light,"Satellite":sat},{}, {collapsed:true}).addTo(map);
+  initRouteUI();
+}
+
+/* ---------- click-to-route: best road route from the site to any clicked point ---------- */
+let routeLayer=null; const PTS=[];
+function ptRef(p){ PTS.push(p); return PTS.length-1; }
+function routePt(i){ const p=PTS[i]; routeTo(p.lat,p.lon,p.name, p._ind? indPopup(p) : ("developer" in p||"price" in p||"approval" in p)? landPopup(p,true) : esc(p.kind||"")); }
+const ROUTE_HINT='<b>Click-to-route</b><br><span class="note">Click anywhere on the map, any marker, or any table row to highlight the best road route from the site, with distance, drive time and the roads it uses.</span>';
+function initRouteUI(){
+  map.on("click",e=>{ if(DATA) routeTo(e.latlng.lat,e.latlng.lng,"Selected point ("+e.latlng.lat.toFixed(5)+", "+e.latlng.lng.toFixed(5)+")"); });
+}
+function clearRoute(){ if(routeLayer){ map.removeLayer(routeLayer); routeLayer=null; } map.closePopup(); }
+// pre-computed routes embedded in the data (work in any viewer); match within 250 m
+// Traffic factor for live routes: inverse-distance-weighted Google/OSRM ratio of the 3 nearest calibrated destinations
+function calibFactor(lat,lon){
+  const C=(DATA.calib||[]).map(c=>[hav(lat,lon,c[0],c[1]),c[2]]).sort((a,b)=>a[0]-b[0]).slice(0,3);
+  if(!C.length) return 1.6;
+  let sw=0,sr=0; C.forEach(([d,r])=>{ const w=1/Math.pow(d+1,2); sw+=w; sr+=w*r; }); return sr/sw;
+}
+function storedRoute(lat,lon){ let best=null,bd=0.25; for(const v of Object.values(DATA.routes||{})){ const d=hav(lat,lon,v.lat,v.lon); if(d<bd){bd=d;best=v;} } return best; }
+async function routeTo(lat,lon,name,info){
+  if(!DATA) return;
+  const S={lat:DATA.meta.lat,lon:DATA.meta.lon}, T={lat,lon};
+  if(routeLayer) map.removeLayer(routeLayer);
+  routeLayer=L.layerGroup().addTo(map);
+  const straight=hav(S.lat,S.lon,lat,lon);
+  const basePF=DATA.meta.peak_factor||peakFactor(S.lat,S.lon);
+  const gm=`<a target="_blank" href="${gmapsDir(S,T)}">Open in Google Maps ↗</a>`;
+  const extra=info?`<hr class="rc-hr"><div class="note">${info}</div>`:"";
+  const fit=b=>map.fitBounds(b,{padding:[60,60]});
+  L.circleMarker([lat,lon],{radius:8,color:"#be123c",weight:3,fillColor:"#fff",fillOpacity:1,bubblingMouseEvents:false}).addTo(routeLayer);
+  const card=L.popup({maxWidth:310,minWidth:250,autoPan:true,autoPanPadding:L.point(30,30),closeButton:true,className:"routecard"})
+    .setLatLng([lat,lon]).setContent(`<b>${esc(name)}</b><div class="note">Calculating drivable route from the site…</div>`).openOn(map);
+  card.on("remove",()=>{ if(routeLayer&&card._rid===routeLayer._leaflet_id){ map.removeLayer(routeLayer); routeLayer=null; } });
+  card._rid=routeLayer._leaflet_id;
+  let rs=null, provider="", stored=storedRoute(lat,lon);
+  if(stored){ rs=stored.routes; provider=stored.provider||"pre-computed OSRM"; }
+  else { try{ const r=await driveRoute(S,T); rs=r.routes; provider=r.provider; }catch(e){ console.warn("routing failed",e); } }
+  if(!map.hasLayer(card)) return;            // user closed the card meanwhile
+  if(rs&&rs.length){
+    let bi=0; rs.forEach((r,i)=>{ if(r.freeflow_min<rs[bi].freeflow_min) bi=i; });
+    const b=rs[bi], geo=b.geometry&&b.geometry.length>1? b.geometry : [[S.lat,S.lon],[lat,lon]];
+    rs.forEach((r,i)=>{ if(i!==bi&&r.geometry) L.polyline(r.geometry,{color:"#64748b",weight:4,opacity:.7,dashArray:"7 7"}).addTo(routeLayer); });
+    L.polyline(geo,{color:"#fff",weight:11,opacity:.95}).addTo(routeLayer);
+    const line=L.polyline(geo,{color:"#e11d48",weight:6,opacity:.95}).addTo(routeLayer);
+    const mid=geo[Math.floor(geo.length/2)];
+    L.tooltip({permanent:true,direction:"center",className:"routelabel"}).setLatLng(mid).setContent(`${b.distance_km.toFixed(1)} km · ${b.traffic_min!=null?"":"≈ "}${fmtMin(b.traffic_min??b.freeflow_min*calibFactor(lat,lon))}`).addTo(routeLayer);
+    fit(line.getBounds().extend([lat,lon]));
+    const gTraffic=b.traffic_min!=null, f=gTraffic?null:calibFactor(lat,lon);
+    const tMin=gTraffic? b.traffic_min : b.freeflow_min*f, tKm=b.distance_km;
+    const srcNote=gTraffic? esc(DATA.meta.traffic_note||"Google Maps drive time with traffic")
+      : `traffic-adjusted estimate: road-network time × ${f.toFixed(2)}, calibrated to Google Maps times for nearby places`;
+    const pathNote=(gTraffic&&b.osrm_km&&Math.abs(b.osrm_km-tKm)/tKm>0.15)?`<div class="note">The red line is the shortest road path (${b.osrm_km.toFixed(1)} km); Google's faster route uses ${esc(b.traffic_via||"other roads")}.</div>`:"";
+    const alts=rs.map((r,i)=>i===bi?"":`<tr><td class="n">${r.distance_km.toFixed(1)} km</td><td class="n">${gTraffic?"":"≈ "}${fmtMin(gTraffic? r.freeflow_min*(b.traffic_min/b.freeflow_min) : r.freeflow_min*f)}</td><td>${esc(r.via||"–")}</td></tr>`).join("");
+    card.setContent(`<b>${esc(name)}</b>
+      <div class="rc-big">${gTraffic?"":"≈ "}${tKm.toFixed(1)} km · ${gTraffic?"":"≈ "}${fmtMin(tMin)}</div>
+      <div>Drive time with traffic from the site</div>
+      <div>Via: <b>${esc(b.via||"local roads")}</b></div>
+      <div class="note">Empty roads: ${fmtMin(b.freeflow_min)} · straight-line ${fmtKm(straight)}</div>
+      ${pathNote}
+      ${alts?`<div class="rc-alt"><span class="note">Alternatives (dashed grey):</span><table>${alts}</table></div>`:""}
+      <div class="note">${srcNote}. Weekday rush hours into Bengaluru can be longer.</div>
+      <div>${gm} &nbsp; <a href="#" onclick="clearRoute();return false">Clear</a></div>${extra}`);
+  } else {
+    const road=straight*1.35, m=road/45*60*calibFactor(lat,lon);
+    L.polyline([[S.lat,S.lon],[lat,lon]],{color:"#e11d48",weight:4,dashArray:"4 8"}).addTo(routeLayer);
+    fit(L.latLngBounds([[S.lat,S.lon],[lat,lon]]));
+    card.setContent(`<b>${esc(name)}</b>
+      <div class="rc-big">≈ ${road.toFixed(1)} km · ≈ ${fmtMin(m)}</div>
+      <div class="note">Estimate: this viewer blocks the live routing services. Every marker and table row has a real pre-computed route; for any other point open the file in Chrome/Edge, or:</div>
+      <div><b>${gm}</b> &nbsp; <a href="#" onclick="clearRoute();return false">Clear</a></div>${extra}`);
+  }
+}
+
+function clearLayers(){ Object.values(layers).forEach(l=>{ map.removeLayer(l); layerCtl.removeLayer(l); }); layers={}; }
+
+function grade(cat,d){ const b=BENCH[cat]; if(d==null) return 1; return d<=b[0]?4: d<=b[1]?3: d<=b[2]?2:1; }
+const GL={4:"Excellent",3:"Good",2:"Fair",1:"Weak"};
+
+function render(D){
+  DATA=D; clearLayers(); clearRoute();
+  const {lat,lon,radius_km}=D.meta;
+  const subj=L.layerGroup().addTo(map);
+  L.circle([lat,lon],{radius:radius_km*1000,color:"#14532d",weight:1,fillOpacity:.04}).addTo(subj);
+  L.marker([lat,lon],{icon:L.divIcon({className:"subject-icon",iconSize:[16,16]})}).bindPopup(`<b>Subject location</b><br>${lat.toFixed(6)}, ${lon.toFixed(6)}<br>${esc(D.meta.address||"")}`).addTo(subj);
+  layers.subject=subj; layerCtl.addOverlay(subj,"Subject + radius");
+
+  // roads
+  const rl=L.layerGroup();
+  const rc={motorway:"#b91c1c",trunk:"#ea580c",primary:"#ca8a04",secondary:"#65a30d"};
+  (D.roads||[]).forEach(r=>(r.geometry||[]).forEach(g=>L.polyline(g,{color:rc[r.class]||"#888",weight:r.class==="secondary"?3:5,opacity:.75}).bindTooltip(`${esc(r.ref)} ${esc(r.name)} (${r.class}) – ${fmtKm(r.distance_km)} away`).addTo(rl)));
+  rl.addTo(map); layers.roads=rl; layerCtl.addOverlay(rl,"Major roads");
+
+  // routes
+  const rtl=L.layerGroup(); layers.routes=rtl;
+  (D.hubs||[]).forEach((h,hi)=>{
+    L.circleMarker([h.lat,h.lon],{radius:7,color:"#111827",fillColor:"#fbbf24",fillOpacity:1,weight:2,bubblingMouseEvents:false}).on("click",()=>routeTo(h.lat,h.lon,h.name)).addTo(rtl);
+    (h.routes||[]).forEach((r,j)=>{ if(!r.geometry) return; L.polyline(r.geometry,{color:j===h.best?"#1d4ed8":"#60a5fa",weight:j===h.best?3:2,opacity:j===h.best?.55:.35,dashArray:j===h.best?null:"6 6"}).bindTooltip(`${esc(h.name)} – ${j===h.best?"best route":"alternative"}: ${fmtMin(r.traffic_min??r.freeflow_min)}, ${fmtKm(r.distance_km)}`).addTo(rtl); });
+  });
+  rtl.addTo(map); layerCtl.addOverlay(rtl,"Routes to key hubs");
+
+  // POIs
+  for(const k in CATS){
+    const g=L.layerGroup(), arr=(D.pois?.[k])||[];
+    arr.forEach(p=>L.circleMarker([p.lat,p.lon],{radius:5,color:"#fff",weight:1,fillColor:CATS[k].color,fillOpacity:.95,bubblingMouseEvents:false}).on("click",()=>routeTo(p.lat,p.lon,p.name,`${CATS[k].label}${p.kind?" · "+esc(p.kind):""}<br>${fmtKm(p.distance_km)} `)).addTo(g));
+    g.addTo(map); layers[k]=g; layerCtl.addOverlay(g,`<span class="dot" style="background:${CATS[k].color}"></span>${CATS[k].label} (${arr.length})`);
+  }
+  // land comps (square markers)
+  const seenLL={};
+  for(const t in INDT){
+    const g=L.layerGroup(), arr=(D.pois?.industries||[]).filter(p=>indType(p)===t);
+    arr.forEach(p=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<div style="width:11px;height:11px;background:${INDT[t].color};border:2px solid #fff;box-shadow:0 0 0 1px #0006;transform:rotate(45deg)"></div>`,iconSize:[11,11]})}).on("click",()=>routeTo(p.lat,p.lon,p.name,indPopup(p))).addTo(g));
+    if(arr.length){ g.addTo(map); layers["ind_"+t]=g; layerCtl.addOverlay(g,`<span class="dot" style="background:${INDT[t].color};border-radius:1px;transform:rotate(45deg)"></span>${INDT[t].label} (${arr.length})`); }
+  }
+  (D.pois?.landprojects||[]).forEach(p=>{ const k=p.lat.toFixed(4)+","+p.lon.toFixed(4); const n=seenLL[k]=(seenLL[k]||0)+1; const a=n*2.399, r=n>1?0.0035*Math.sqrt(n-1):0; p._dlat=p.lat+r*Math.cos(a); p._dlon=p.lon+r*Math.sin(a); });
+  for(const t in LANDT){
+    const g=L.layerGroup(), arr=(D.pois?.landprojects||[]).filter(p=>landType(p)===t);
+    arr.forEach(p=>L.marker([p._dlat??p.lat,p._dlon??p.lon],{icon:L.divIcon({className:"",html:`<div style="width:12px;height:12px;background:${LANDT[t].color};border:2px solid #fff;box-shadow:0 0 0 1px #0005"></div>`,iconSize:[12,12]})}).on("click",()=>routeTo(p.lat,p.lon,p.name,landPopup(p,true))).addTo(g));
+    g.addTo(map); layers["land_"+t]=g; layerCtl.addOverlay(g,`<span class="dot" style="background:${LANDT[t].color};border-radius:2px"></span>${LANDT[t].label} (${arr.length})`);
+  }
+  map.fitBounds(L.latLng(lat,lon).toBounds(radius_km*2000));
+  renderReport(D);
+  log(`Report ready · ${D.meta.source} · generated ${new Date(D.meta.generated_at).toLocaleString("en-IN")}`);
+}
+
+function hubPopup(h){
+  const b=h.routes?.[h.best];
+  return `<b>${esc(h.name)}</b><br>${fmtKm(h.distance_km)} straight-line` + (b? `<br>Best route: ${fmtKm(b.distance_km)}<br>${h.traffic==="google"?"With traffic: "+fmtMin(b.traffic_min)+"<br>Empty roads: "+fmtMin(b.freeflow_min):(h.traffic==="live"?"Now (live): "+fmtMin(b.traffic_min):"Off-peak: "+fmtMin(b.freeflow_min))+"<br>Weekday 9 AM: "+fmtMin(b.peak_min)+(h.traffic==="live"?"":" (est.)")}<br>Via: ${esc(b.via||"–")}`:"<br>Route unavailable");
+}
+
+function indPopup(p){ return `${esc(INDT[indType(p)].label)}${p.kind?" · "+esc(p.kind):""}${p.sector?"<br>"+esc(p.sector):""}${p.status?"<br>"+esc(p.status):""}<br>${fmtKm(p.distance_km)} straight-line${p.coord_quality==="locality"?" (locality-level location)":""}`; }
+function landPopup(p,noTitle){
+  return `${noTitle?"":`<b>${esc(p.name)}</b><br>`}${esc(p.type||LANDT[landType(p)].label)}${p.developer?" · "+esc(p.developer):""}<br>${fmtKm(p.distance_km)} straight-line${p.coord_quality==="locality"?" (locality-level location)":""}`
+    + (p.size?`<br>Size: ${esc(p.size)}`:"") + (p.price?`<br>Advertised: ${esc(p.price)}`:"") + (p.approval?`<br>Approval: ${esc(p.approval)}`:"")
+    + (p.status?`<br>Status: ${esc(p.status)}`:"") + (p.coord_quality==="locality"?`<br><span class="note">Marker offset slightly so projects in the same village don't overlap.</span>`:"") + (/^https?:/.test(p.source||"")?`<br><a target="_blank" href="${esc(p.source)}">Source ↗</a>`:"");
+}
+function focus(lat,lon,z){ map.setView([lat,lon],z||16); }
+function focusHub(i){ const h=DATA.hubs[i]; routeTo(h.lat,h.lon,h.name); }
+
+function scorecard(D){
+  const rows=[];
+  for(const k in CATS){ const n=(D.pois?.[k]||[]).filter(p=>p.name!=="(unnamed)"); const near=n[0]; let d=near?.distance_km;
+    if(k==="transit"){ const m=D.nearest?.metro; d=m? m.distance_km : (near? near.distance_km:null); }
+    rows.push({k,label:CATS[k].label,near:k==="transit"&&D.nearest?.metro?D.nearest.metro:near,d,count:(D.pois?.[k]||[]).filter(p=>p.distance_km<=D.meta.radius_km).length,g:grade(k,d)});
+  }
+  const hw=D.nearest?.highway; const hg= hw? (hw.distance_km<=2?4:hw.distance_km<=5?3:hw.distance_km<=10?2:1):1;
+  rows.push({k:"highway",label:"Highway (NH/SH/expressway) access",near:hw?{name:(hw.ref+" "+hw.name).trim()}:null,d:hw?.distance_km,count:null,g:hg});
+  const ap=(D.hubs||[]).find(h=>h.type==="airport"); let ag=null;
+  if(ap?.routes?.length){ const b=ap.routes[ap.best]; const t=b.peak_min??b.freeflow_min; ag=t<=45?4:t<=75?3:t<=120?2:1; rows.push({k:"airport",label:"Airport (weekday peak drive)",near:{name:ap.name},d:b.distance_km,time:t,count:null,g:ag}); }
+  const W={schools:12,hospitals:12,transit:12,highway:12,malls:8,colleges:7,clinics:7,daily:8,parks:6,entertainment:5,safety:4,airport:7};
+  let s=0,w=0; rows.forEach(r=>{ const wt=W[r.k]||5; s+=wt*r.g/4; w+=wt; });
+  return {rows,score:Math.round(100*s/w)};
+}
+
+function notes(D,sc){
+  const out=[], by=Object.fromEntries(sc.rows.map(r=>[r.k,r]));
+  const city=hav(D.meta.lat,D.meta.lon,HUBCFG.city_centre.lat,HUBCFG.city_centre.lon);
+  out.push(`Location is ~${city.toFixed(1)} km (straight-line) from ${HUBCFG.city_centre.name}; ${city<15?"core-city micro-market — social infrastructure density should be high; connectivity is constrained by peak-hour congestion rather than distance":city<35?"peripheral growth corridor — infrastructure is typically still catching up with residential supply; check planned metro / road projects":"outside the urban agglomeration — evaluate as farmland / weekend-home / plotted-development land, where highway access and the nearest town matter more than metro or malls"}.`);
+  if(by.highway?.g>=3) out.push(`Strong arterial access: ${esc(by.highway.near?.name)} is ${fmtKm(by.highway.d)} away.`); else out.push(`Highway access is a weakness (${by.highway?.near? esc(by.highway.near.name)+" at "+fmtKm(by.highway.d):"no NH/SH within 15 km"}).`);
+  if(D.nearest?.metro) out.push(`Nearest metro: ${esc(D.nearest.metro.name)} at ${fmtKm(D.nearest.metro.distance_km)} — ${D.nearest.metro.distance_km<=1?"walkable; supports rental demand and price premium":D.nearest.metro.distance_km<=3?"short feeder ride; a positive for buyers":"not a practical daily commute option"}.`);
+  ["schools","hospitals","malls"].forEach(k=>{ const r=by[k]; if(r) out.push(`${r.label}: ${r.count} within ${D.meta.radius_km} km; nearest ${r.near?esc(r.near.name)+" at "+fmtKm(r.d):"none found"} (${GL[r.g]}).`); });
+  const weak=sc.rows.filter(r=>r.g===1).map(r=>r.label); if(weak.length) out.push(`Gaps to flag in buyer conversations / due diligence: ${weak.join(", ")}.`);
+  const lp=(D.pois?.landprojects||[]).filter(p=>p.distance_km<=D.meta.radius_km);
+  if(lp.length){ const f=lp.filter(p=>landType(p)==="farm").length; out.push(`Comparable land supply: ${lp.length} managed-farmland / plotted projects within ${D.meta.radius_km} km (${f} farmland, ${lp.length-f} plotted); nearest ${esc(lp[0].name)} at ${fmtKm(lp[0].distance_km)} — see the Land Comps tab.`); }
+  const ip=(D.pois?.industries||[]).filter(p=>p.distance_km<=D.meta.radius_km); if(ip.length){ const e=ip.filter(p=>indType(p)==="estate").length; out.push(`Industry: ${ip.length} industrial estates / units within ${D.meta.radius_km} km (${e} estates or parks); nearest ${esc(ip.slice().sort((a,b)=>a.distance_km-b.distance_km)[0].name)} — see the Industry tab.`); }
+  out.push("Verify on the ground: OpenStreetMap coverage in Bengaluru is good for roads and major institutions but can miss newer schools, clinics and malls — cross-check top picks during the site visit.");
+  return out;
+}
+
+function tbl(head,rows){ return `<table><tr>${head.map(h=>`<th${h.n?' class="n"':""}>${h.t??h}</th>`).join("")}</tr>${rows.join("")}</table>`; }
+
+function renderReport(D){
+  const sc=scorecard(D), M=D.meta;
+  const ap=(D.hubs||[]).find(h=>h.type==="airport"), apb=ap?.routes?.[ap?.best];
+  const cnt=k=>(D.pois?.[k]||[]).filter(p=>p.distance_km<=M.radius_km).length;
+  $("t-sum").innerHTML = `
+  <div class="btnrow"><button onclick="exportCSV()">Download CSV</button><button onclick="exportJSON()">Download JSON</button><button onclick="window.print()">Print / Save PDF</button></div>
+  <h2>Subject location</h2>
+  <table><tr><th>Coordinates</th><td>${M.lat.toFixed(6)}, ${M.lon.toFixed(6)} &nbsp;<a target="_blank" href="https://www.google.com/maps?q=${M.lat},${M.lon}">Google Maps ↗</a></td></tr>
+  <tr><th>Address (approx.)</th><td>${esc(M.address||"–")}</td></tr>
+  <tr><th>Study radius</th><td>${M.radius_km} km</td></tr>
+  <tr><th>Nearest towns</th><td>${(D.nearest?.towns||[]).map(t=>esc(t.name)+" ("+fmtKm(t.distance_km)+")").join(", ")||"–"}</td></tr>
+  <tr><th>Data</th><td>${esc(M.source)}${M.traffic_source==="tomtom"?"":M.traffic_source==="google"?"<br><span class='note'>"+esc(M.traffic_note||"")+". Times for other points are calibrated to these.</span>":"<br><span class='note'>Peak times are estimates (×"+(M.peak_factor||"–")+" on free-flow) — add a TomTom key for live traffic.</span>"}</td></tr></table>
+  <h2>At a glance</h2>
+  <div class="kpis">
+   <div class="kpi"><div class="v">${sc.score}/100</div><div class="l">Location score</div></div>
+   <div class="kpi"><div class="v">${fmtKm(D.nearest?.highway?.distance_km)}</div><div class="l">To ${esc(D.nearest?.highway?.ref||"NH/SH")}</div></div>
+   <div class="kpi"><div class="v">${D.nearest?.metro?fmtKm(D.nearest.metro.distance_km):"–"}</div><div class="l">Nearest metro</div></div>
+   <div class="kpi"><div class="v">${apb?fmtMin(apb.peak_min??apb.freeflow_min):"–"}</div><div class="l">${M.traffic_source==="google"?"Airport (with traffic)":"Airport (peak)"}</div></div>
+   <div class="kpi"><div class="v">${cnt("schools")}</div><div class="l">Schools in radius</div></div>
+   <div class="kpi"><div class="v">${cnt("hospitals")}</div><div class="l">Hospitals in radius</div></div>
+   <div class="kpi"><div class="v">${cnt("malls")}</div><div class="l">Malls in radius</div></div>
+   <div class="kpi"><div class="v">${cnt("colleges")}</div><div class="l">Colleges in radius</div></div>
+   <div class="kpi"><div class="v">${cnt("landprojects")}</div><div class="l">Farmland / plotted / apartment projects in radius</div></div>
+   ${(D.pois?.industries||[]).length?`<div class="kpi"><div class="v">${cnt("industries")}</div><div class="l">Industrial estates &amp; units in radius</div></div>`:""}
+  </div>
+  <h2>Analyst notes</h2><ul class="notes">${notes(D,sc).map(n=>`<li>${n}</li>`).join("")}</ul>`;
+
+  // connectivity
+  const roadRows=(D.roads||[]).slice(0,15).map(r=>`<tr${r.access?` class="click" onclick="focus(${r.access[0]},${r.access[1]},15)"`:""}><td>${esc(r.ref)}</td><td>${esc(r.name||"–")}</td><td>${r.class}</td><td class="n">${fmtKm(r.distance_km)}</td></tr>`);
+  const hubRows=(D.hubs||[]).map((h,i)=>{ const b=h.routes?.[h.best]; return `<tr class="click" onclick="focusHub(${i})"><td>${esc(h.name)}</td><td class="n">${b?fmtKm(b.distance_km):"–"}</td><td class="n">${b?fmtMin(h.traffic==="live"?b.traffic_min:b.freeflow_min):"–"}</td><td class="n">${b?fmtMin(b.traffic_min??b.peak_min):"–"}</td><td>${b?esc(b.via||"–"):esc(h.error||"–")}</td></tr>`; });
+  $("t-con").innerHTML = `
+  <h2>Major roads near the site</h2><p class="note">Click a row to zoom to the nearest access point. Motorway/trunk searched to 15 km; primary/secondary within ${Math.min(M.radius_km,5)} km.</p>
+  ${tbl(["Ref","Road","Class",{t:"Distance",n:1}],roadRows)}
+  <h2>Travel time to key destinations</h2><p class="note">Best (fastest) route shown solid blue on the map; alternatives dashed. ${M.traffic_source==="tomtom"?"“Now” uses live TomTom traffic; “Weekday 9 AM” uses TomTom's historical traffic model.":M.traffic_source==="google"?esc(M.traffic_note||"")+"; empty roads = OSRM free-flow.":(M.routed?"Road km and off-peak minutes are routed on the OpenStreetMap road network; weekday 9 AM is an estimate.":"Off-peak is OSRM free-flow; weekday 9 AM is an estimate.")} Click a row (or anywhere on the map) to open the route card.</p>
+  ${tbl(["Destination",{t:"Road km",n:1},{t:M.traffic_source==="tomtom"?"Now":(M.traffic_source==="google"?"Empty roads":"Off-peak"),n:1},{t:M.traffic_source==="google"?"With traffic":"Weekday 9 AM",n:1},"Best route via"],hubRows)}`;
+
+  // social infra
+  let soc=`<p class="note">Counts are within ${M.radius_km} km. Lists show the nearest named places with straight-line distance and estimated drive time (OSRM, no traffic). Click a row to highlight the best road route from the site.</p>`;
+  for(const k in CATS){
+    const arr=(D.pois?.[k]||[]).filter(p=>p.name!=="(unnamed)").slice(0,10);
+    soc+=`<h3><span class="dot" style="background:${CATS[k].color}"></span>${CATS[k].label} — ${cnt(k)} in radius</h3>`;
+    soc+= arr.length? tbl(["Name","Type",{t:"Distance",n:1},{t:"Drive",n:1}], arr.map(p=>`<tr class="click" onclick="routePt(${ptRef(p)})"><td>${esc(p.name)}${p.metro?" <span class='pill g3'>Metro</span>":""}</td><td>${esc(p.kind||"")}</td><td class="n">${fmtKm(p.distance_km)}</td><td class="n">${p.drive_min!=null?fmtMin(p.drive_min):"–"}</td></tr>`)) : `<p class="note">None found in OpenStreetMap within the radius.</p>`;
+  }
+  $("t-soc").innerHTML=soc;
+
+  // industry
+  const ind=(D.pois?.industries||[]).slice().sort((a,b)=>a.distance_km-b.distance_km);
+  $("t-ind").innerHTML = `<h2>Industry &amp; employment around the site</h2>
+  <p class="note">Industrial estates, factories, logistics parks and announced projects from OpenStreetMap plus web research. ${cnt("industries")} within ${M.radius_km} km. Not graded — use it to judge job density, rental demand and future land-use pressure. ≈ = located at estate/locality level. Click a row (or a diamond marker) for the road route.</p>
+  ${ind.length? tbl(["Name","Kind","Sector / occupiers",{t:"Distance",n:1},{t:"Drive",n:1},"Status"], ind.map(p=>{p._ind=1; return `<tr class="click" onclick="routePt(${ptRef(p)})"><td><span class="dot" style="background:${INDT[indType(p)].color};border-radius:1px"></span>${/^https?:/.test(p.source||"")?`<a target="_blank" href="${esc(p.source)}">${esc(p.name)}</a>`:esc(p.name)}</td><td>${esc(p.kind||"")}</td><td>${esc(p.sector||"–")}</td><td class="n">${fmtKm(p.distance_km)}${p.coord_quality==="locality"?" ≈":""}</td><td class="n">${p.drive_min!=null?fmtMin(p.drive_min):"–"}</td><td>${esc(p.status||"–")}</td></tr>`;})) : `<p class="note">No industry recorded. Add entries with category "industries" in places.json.</p>`}`;
+
+  // land comps
+  const lp=(D.pois?.landprojects||[]).slice().sort((a,b)=>a.distance_km-b.distance_km);
+  $("t-land").innerHTML = `<h2>Comparable land supply</h2>
+  <p class="note">Managed farmland, plotted developments and apartment projects found by research (not in OpenStreetMap). ${cnt("landprojects")} within ${M.radius_km} km. Prices are as advertised when researched; approvals are as claimed by the developer — verify title, conversion and approvals independently. ≈ = located at village level. Click a row (or a square marker) to highlight the best road route from the site.</p>
+  ${lp.length? tbl(["Project","Type","Developer",{t:"Distance",n:1},"Size","Price","Approval","Status"], lp.map(p=>`<tr class="click" onclick="routePt(${ptRef(p)})"><td>${/^https?:/.test(p.source||"")?`<a target="_blank" href="${esc(p.source)}">${esc(p.name)}</a>`:esc(p.name)}</td><td><span class="dot" style="background:${LANDT[landType(p)].color};border-radius:2px"></span>${esc(p.type||"")}</td><td>${esc(p.developer||"–")}</td><td class="n">${fmtKm(p.distance_km)}${p.coord_quality==="locality"?" ≈":""}</td><td>${esc(p.size||"–")}</td><td>${esc(p.price||"–")}</td><td>${esc(p.approval||"–")}</td><td>${esc(p.status||"–")}</td></tr>`)) : `<p class="note">No projects recorded. In live mode this tab stays empty — research projects and rebuild with <code>build_report.py --projects</code>.</p>`}`;
+
+  $("t-score").innerHTML = `<h2>Location scorecard — ${sc.score}/100</h2>
+  <p class="note">Graded on distance to the nearest named facility against urban Bengaluru benchmarks (e.g. school ≤1 km excellent, hospital ≤2 km, metro ≤1 km, mall ≤3 km). Weighted toward schools, hospitals, transit and highway access, the factors homebuyers ask about most.</p>
+  ${tbl(["Factor","Nearest",{t:"Distance",n:1},{t:"In radius",n:1},"Grade"], sc.rows.map(r=>`<tr><td>${r.label}</td><td>${esc(r.near?.name||"–")}</td><td class="n">${r.time!=null?fmtMin(r.time):fmtKm(r.d)}</td><td class="n">${r.count??"–"}</td><td><span class="pill g${r.g}">${GL[r.g]}</span></td></tr>`))}
+  <p class="note">For farmland / plotted land far from the city, read “Weak” urban-amenity grades in context — highway access and nearest-town distance are the relevant measures there.</p>`;
+}
+
+/* ---------- export ---------- */
+function download(name,text,type){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
+function exportCSV(){
+  const D=DATA, q=s=>`"${String(s??"").replace(/"/g,'""')}"`, rows=[["Section","Category","Name","Type/Class","Distance km","Drive min (off-peak)","Peak min","Via","Lat","Lon"]];
+  const f=(x,n)=> x==null||isNaN(x)? "" : (+x).toFixed(n);
+  (D.roads||[]).forEach(r=>rows.push(["Roads","Major road",((r.ref||"")+" "+(r.name||"")).trim(),r.class,f(r.distance_km,2),"","","",r.access?.[0],r.access?.[1]]));
+  (D.hubs||[]).forEach(h=>{ const b=h.routes?.[h.best]; rows.push(["Connectivity","Hub",h.name,h.type,f(b?.distance_km,1),f(b?(b.traffic_min??b.freeflow_min):null,0),f(b?.peak_min,0),b?.via,h.lat,h.lon]); });
+  for(const k in CATS) (D.pois?.[k]||[]).forEach(p=>rows.push(["Social infra",CATS[k].label,p.name,p.kind,f(p.distance_km,2),f(p.drive_min,0),"","",p.lat,p.lon]));
+  (D.pois?.industries||[]).forEach(p=>rows.push(["Industry",p.kind||"",p.name,[p.sector,p.status].filter(Boolean).join(" | "),f(p.distance_km,2),f(p.drive_min,0),"","",p.lat,p.lon]));
+  (D.pois?.landprojects||[]).forEach(p=>rows.push(["Land comps",p.type||"",p.name,[p.developer,p.price,p.approval].filter(Boolean).join(" | "),f(p.distance_km,2),f(p.drive_min,0),"","",p.lat,p.lon]));
+  download(`location_${D.meta.lat.toFixed(4)}_${D.meta.lon.toFixed(4)}.csv`, rows.map(r=>r.map(q).join(",")).join("\n"),"text/csv");
+}
+function exportJSON(){ download(`location_${DATA.meta.lat.toFixed(4)}_${DATA.meta.lon.toFixed(4)}.json`, JSON.stringify(DATA), "application/json"); }
+
+/* ---------- boot ---------- */
+async function go(){
+  const c=parseCoords($("coordIn").value); if(!c){ log("Could not read coordinates. Paste like: 12.9716, 77.5946"); return; }
+  const key=$("ttKey").value.trim(); if(key) store("tt_key",key);
+  $("goBtn").disabled=true;
+  try{ const D=await fetchLive(c.lat,c.lon,+$("radiusIn").value,key); render(D); }
+  catch(e){ console.error(e); log("Live data fetch failed: "+(e.message||e)+"\nThe free OpenStreetMap servers may be busy — wait a minute and retry, or reduce the radius."); }
+  finally{ $("goBtn").disabled=false; }
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{ document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b)); document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.id==="t-"+b.dataset.t)); });
+$("goBtn").onclick=go; $("coordIn").addEventListener("keydown",e=>{ if(e.key==="Enter") go(); });
+initMap();
+const savedKey=store("tt_key"); if(savedKey) $("ttKey").value=savedKey;
+const qp=new URLSearchParams(location.search);
+if(EMBEDDED){ $("coordIn").value=`${EMBEDDED.meta.lat}, ${EMBEDDED.meta.lon}`; $("radiusIn").value=String(EMBEDDED.meta.radius_km); render(EMBEDDED); }
+else if(qp.get("ll")){ $("coordIn").value=qp.get("ll"); if(qp.get("r")) $("radiusIn").value=qp.get("r"); go(); }
+</script>
+</body>
+</html>
